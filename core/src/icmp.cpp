@@ -412,7 +412,8 @@ int pd_sweep(const char* cidr, int timeout_ms, int concurrency, uint32_t flags, 
 
     // Enrichment runs as a second, fully parallel phase so it never holds up
     // the ping workers: retry MACs the neighbour cache had not settled yet,
-    // and do reverse lookups (each capped at 1.5s).
+    // ask for NetBIOS node status (capped at 400ms) and do reverse lookups
+    // (capped at 1.5s).
     if (flags & (PD_SWEEP_RESOLVE_DNS | PD_SWEEP_ARP_CACHE)) {
         const std::string server = (flags & PD_SWEEP_RESOLVE_DNS) ? dns::lan_dns_server() : std::string();
         std::atomic<size_t> idx{0};
@@ -426,6 +427,19 @@ int pd_sweep(const char* cidr, int timeout_ms, int concurrency, uint32_t flags, 
                     if ((flags & PD_SWEEP_ARP_CACHE) && !d.mac[0] && pd_arp_cache_lookup(d.ip, d.mac) == PD_OK) {
                         d.sources |= PD_SRC_ARP;
                         pd_oui_lookup(d.mac, d.vendor, sizeof(d.vendor));
+                        changed = true;
+                    }
+                    dns::NodeStatus nb;
+                    if ((flags & PD_SWEEP_RESOLVE_DNS) && dns::node_status(d.ip, 400, nb)) {
+                        std::string label = nb.workgroup.empty() ? nb.name : nb.name + "/" + nb.workgroup;
+                        copy_str(d.netbios, sizeof(d.netbios), label);
+                        if (nb.file_server) append_csv(d.services, sizeof(d.services), "netbios:file-server");
+                        // Windows reports its MAC here, which Android's hidden ARP table can't.
+                        if (!d.mac[0] && !nb.mac.empty()) {
+                            copy_str(d.mac, sizeof(d.mac), nb.mac);
+                            pd_oui_lookup(d.mac, d.vendor, sizeof(d.vendor));
+                        }
+                        d.sources |= PD_SRC_NETBIOS;
                         changed = true;
                     }
                     std::string name;

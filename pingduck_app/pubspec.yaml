@@ -85,6 +85,7 @@ flutter:
   assets:
     # IEEE OUI registry for vendor names; refresh with `dart run tool/update_oui.dart`.
     - assets/oui_database/oui.csv
+    - assets/recognition/rules.json
     # Brand and OS marks for Node Inspect (Simple Icons, CC0; see its LICENSE.md).
     - assets/logos/
     - assets/fonts/OFL-SpaceGrotesk.txt

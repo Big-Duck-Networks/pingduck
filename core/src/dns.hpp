@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "parsers.hpp"
 #include "platform.hpp"
 
 namespace pd::dns {
@@ -40,5 +41,8 @@ std::string lan_dns_server();
 // unicast mDNS and NetBIOS, the host itself; the first answer wins. Unlike getnameinfo
 // this never stalls on NetBIOS/LLMNR fallbacks.
 bool reverse_lookup(const std::string& ip, const std::string& dns_server, int timeout_ms, std::string& out);
+
+// NetBIOS node status query to `ip` (UDP 137). False if no usable answer by the deadline.
+bool node_status(const std::string& ip, int timeout_ms, NodeStatus& out);
 
 }  // namespace pd::dns

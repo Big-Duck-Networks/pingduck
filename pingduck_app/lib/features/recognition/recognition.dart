@@ -1,10 +1,11 @@
 import '../scanner/domain/device_kind.dart';
 import '../scanner/domain/discovered_device.dart';
-import 'recognition_rules.dart';
+import 'rule_pack.dart';
 import 'vendor_name.dart';
 
 /// [user]: the user said so (Node Inspect's Edit).
-/// [known]: the device said so itself (mDNS, UPnP, its SSDP server string).
+/// [known]: the device said so itself (mDNS, UPnP, its SSDP server string,
+/// a rule-pack rule on something only it would say).
 /// [likely]: inferred from indirect signals (MAC vendor, hostname, TTL), or
 /// learned from a label the user gave a device that looks the same.
 enum Confidence { user, known, likely }
@@ -54,6 +55,27 @@ class Recognition {
   final OperatingSystem? os;
 
   bool get hasDevice => brand != null || model != null || family != null || module != null;
+
+  /// What the device is, in a few words, for lists and the topology:
+  /// "Google Nest Mini", else the family ("ThinkPad"), else the brand. A
+  /// guess when any part of it is one. Null without a brand, model or family.
+  Fact? get summary {
+    final b = brand, m = model, f = family;
+    final named = m ?? f;
+    if (named == null) return b;
+    final text = b == null || named.value.toLowerCase().startsWith(b.value.toLowerCase())
+        ? named.value
+        : '${b.value} ${named.value}';
+    return Fact(text, _weakest([named, b]));
+  }
+
+  /// Any guess makes the whole a guess; else anything the device said.
+  static Confidence _weakest(List<Fact?> facts) {
+    final c = [for (final f in facts) if (f != null) f.confidence];
+    if (c.contains(Confidence.likely)) return Confidence.likely;
+    if (c.contains(Confidence.known)) return Confidence.known;
+    return Confidence.user;
+  }
 
   bool get hasGuesses =>
       (brand?.isGuess ?? false) ||
@@ -109,44 +131,55 @@ abstract final class Recognizer {
   static final _osNames = [..._osVendor.keys, 'Linux'];
 
   static Recognition _auto(DiscoveredDevice d, DeviceKind kind) {
-    final selfDescribed = d.model != null && !_isServerBanner(d.model!) &&
-        d.sources.any((s) => s == DiscoverySource.mdns || s == DiscoverySource.ssdp);
     final host = (d.hostname ?? '').toLowerCase();
+    final rules = _Signals(RulePack.active.match(d));
+    // The device named its model itself (mDNS, UPnP), so its MAC vendor is
+    // the brand it ships under, not a guess.
+    final selfDescribed = (d.model != null && !_isServerBanner(d.model!) &&
+            d.sources.any((s) => s == DiscoverySource.mdns || s == DiscoverySource.ssdp)) ||
+        rules.fact('model')?.confidence == Confidence.known;
 
-    final appleModel = _appleModel(d.model);
+    final appleModel = _appleModel(d.model) ?? _appleModel(d.txt['rpMd']) ?? _appleModel(d.txt['am']);
     final vendor = d.hasPrivateMac ? null : d.vendor;
     final module = vendor == null ? null : VendorName.module(vendor);
 
-    Fact? brand;
-    if (appleModel != null) {
-      brand = const Fact('Apple', Confidence.known);
-    } else if (vendor != null && module == null) {
-      brand = Fact(VendorName.brand(vendor) ?? VendorName.tidy(vendor), selfDescribed ? Confidence.known : Confidence.likely);
-    } else {
-      brand = _brandFromHostname(host);
-    }
+    final brand = _best([
+      if (appleModel != null) const Fact('Apple', Confidence.known),
+      if (vendor != null && module == null)
+        Fact(VendorName.brand(vendor) ?? VendorName.tidy(vendor), selfDescribed ? Confidence.known : Confidence.likely),
+      rules.fact('brand'),
+      _brandFromHostname(host),
+    ]);
 
-    Fact? model;
-    if (appleModel != null) {
-      model = Fact(appleModel, Confidence.known);
-    } else if (d.model != null && !_isServerBanner(d.model!)) {
-      model = Fact(_withoutBrand(d.model!, brand?.value), Confidence.known);
-    }
+    final ruleModel = rules.fact('model');
+    final model = _best([
+      if (appleModel != null) Fact(appleModel, Confidence.known),
+      if (d.model != null && !_isServerBanner(d.model!)) Fact(_withoutBrand(d.model!, brand?.value), Confidence.known),
+      if (ruleModel != null) Fact(_withoutBrand(ruleModel.value, brand?.value), ruleModel.confidence),
+    ]);
 
     final family = _family(brand?.value, model?.value ?? host);
     return Recognition(
       brand: brand,
       model: model,
-      family: family == null ? null : Fact(family, model != null ? Confidence.known : Confidence.likely),
+      family: family != null ? Fact(family, model?.confidence ?? Confidence.likely) : rules.fact('family'),
       module: module == null ? null : Fact(module, Confidence.known),
-      os: _os(d, kind, brand?.value, family, host),
+      os: _os(d, kind, brand?.value, family, host, rules),
     );
   }
 
-  static OperatingSystem? _os(DiscoveredDevice d, DeviceKind kind, String? brand, String? family, String host) {
+  /// The first fact the device stated itself, else the first guess.
+  static Fact? _best(List<Fact?> facts) {
+    final present = facts.whereType<Fact>();
+    return present.where((f) => !f.isGuess).firstOrNull ?? present.firstOrNull;
+  }
+
+  static OperatingSystem? _os(
+      DiscoveredDevice d, DeviceKind kind, String? brand, String? family, String host, _Signals rules) {
     OperatingSystem known(String name, {String? version}) =>
         OperatingSystem(name, vendor: _osVendor[name], version: version, confidence: Confidence.known);
     OperatingSystem likely(String name) => OperatingSystem(name, vendor: _osVendor[name], confidence: Confidence.likely);
+    final ruleOs = rules.os();
 
     // 1. The device's own SSDP server string.
     final server = d.server?.toLowerCase() ?? '';
@@ -156,13 +189,16 @@ abstract final class Recognizer {
     if (server.contains('darwin')) return known(_appleOs(family) ?? 'macOS');
     if (server.contains('tizen') || server.contains('samsung-linux')) return known('Tizen');
 
-    // 2. An Apple product the device named itself.
+    // 2. What the device said in mDNS (rule pack: macOS version, ESPHome…).
+    if (ruleOs != null && !ruleOs.isGuess) return ruleOs;
+
+    // 3. An Apple product the device named itself.
     final appleOs = brand == 'Apple' ? _appleOs(family) : null;
     if (appleOs != null && d.model != null) return known(appleOs);
 
     if (server.contains('linux')) return known('Linux');
 
-    // 3. Hostname conventions.
+    // 4. Hostname conventions.
     if (RegExp(r'^(desktop|laptop)-[a-z0-9]{7}\b').hasMatch(host)) return likely('Windows');
     if (host.contains('iphone')) return likely('iOS');
     if (host.contains('ipad')) return likely('iPadOS');
@@ -170,11 +206,14 @@ abstract final class Recognizer {
     if (RegExp(r'^android-|galaxy|pixel').hasMatch(host)) return likely('Android');
     if (appleOs != null) return likely(appleOs);
 
-    // 4. What kind of device it is, and who made it.
+    // 5. Rule-pack guesses (NetBIOS name, services with the TTL).
+    if (ruleOs != null) return ruleOs;
+
+    // 6. What kind of device it is, and who made it.
     if (kind == DeviceKind.mobile && _androidBrands.contains(brand)) return likely('Android');
     if (_linuxBrands.contains(brand)) return likely('Linux');
 
-    // 5. Initial TTL: Windows starts at 128. 64 (Linux, Android, Apple) and
+    // 7. Initial TTL: Windows starts at 128. 64 (Linux, Android, Apple) and
     // 255 (network gear, embedded) are too broad to name an OS.
     final ttl = d.ttl;
     if (ttl != null && ttl > 64 && ttl <= 128) return likely('Windows');
@@ -203,17 +242,13 @@ abstract final class Recognizer {
         _ => null,
       };
 
-  /// "MacBookPro18,1" → "MacBook Pro". Longest identifier first, so
-  /// "MacBookPro" wins over "MacBook" and "Mac".
+  /// "MacBookPro18,1" → "MacBook Pro". The pattern takes every letter
+  /// before the digits, so "MacBookPro" never falls back to "MacBook".
   static String? _appleModel(String? model) {
     final m = model == null ? null : RegExp(r'^([A-Za-z]+)\d+,\d+$').firstMatch(model.trim());
     if (m == null) return null;
     final id = m.group(1)!;
-    final keys = appleModels.keys.toList()..sort((a, b) => b.length.compareTo(a.length));
-    for (final k in keys) {
-      if (id == k) return appleModels[k];
-    }
-    return null;
+    return RulePack.active.appleModels[id];
   }
 
   static Fact? _brandFromHostname(String host) {
@@ -225,8 +260,8 @@ abstract final class Recognizer {
 
   static String? _family(String? brand, String model) {
     final m = model.toLowerCase().replaceAll(RegExp(r'[-_]'), ' ');
-    for (final r in familyRules) {
-      if ((brand == null || r.brand == brand) && RegExp(r.pattern).hasMatch(m)) return r.family;
+    for (final r in RulePack.active.family) {
+      if ((brand == null || r.brand == brand) && r.pattern.hasMatch(m)) return r.family;
     }
     return null;
   }
@@ -243,4 +278,34 @@ abstract final class Recognizer {
   /// "Linux/5.15, UPnP/1.0, Chromecast/1.6": software, not a model. Older
   /// cores stored this in `model`.
   static bool _isServerBanner(String s) => s.contains('UPnP/');
+}
+
+/// The rule-pack matches for one device, per output field: the first rule
+/// the device stated itself (known) wins over earlier guesses.
+class _Signals {
+  _Signals(this.matches);
+  final List<SignalMatch> matches;
+
+  SignalMatch? _pick(String key) {
+    SignalMatch? guess;
+    for (final m in matches) {
+      if (!m.set.containsKey(key)) continue;
+      if (m.confidence != Confidence.likely) return m;
+      guess ??= m;
+    }
+    return guess;
+  }
+
+  Fact? fact(String key) {
+    final m = _pick(key);
+    return m == null ? null : Fact(m.set[key]!, m.confidence);
+  }
+
+  OperatingSystem? os() {
+    final m = _pick('os');
+    if (m == null) return null;
+    final name = m.set['os']!;
+    return OperatingSystem(name,
+        vendor: Recognizer._osVendor[name], version: m.set['osVersion'], confidence: m.confidence);
+  }
 }

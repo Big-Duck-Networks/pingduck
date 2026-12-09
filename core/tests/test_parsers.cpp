@@ -135,6 +135,31 @@ TEST("nbstat: name count beyond the buffer is safe") {
     CHECK_EQ(dns::parse_nbstat(m.data(), m.size()), std::string());
 }
 
+TEST("nbstat: node status gives name, workgroup, file server and MAC") {
+    auto m = nbstat_response(
+        {{"WORKGROUP", 0x00, 0x80}, {"DESKTOP-7Q2", 0x20, 0x00}, {"DESKTOP-7Q2", 0x00, 0x00}, {"\x01\x02__MSBROWSE__", 0x01, 0x80}});
+    auto st = dns::parse_node_status(m.data(), m.size());
+    CHECK_EQ(st.name, std::string("DESKTOP-7Q2"));
+    CHECK_EQ(st.workgroup, std::string("WORKGROUP"));
+    CHECK(st.file_server);
+    CHECK_EQ(st.mac, std::string("ab:ab:ab:ab:ab:ab"));
+}
+
+TEST("nbstat: zero unit ID, no <20> and a short stats block give no MAC or server") {
+    auto m = nbstat_response({{"NAS", 0x00, 0x00}});
+    std::fill(m.end() - 6, m.end(), uint8_t{0});  // Samba leaves the unit ID zero
+    auto st = dns::parse_node_status(m.data(), m.size());
+    CHECK_EQ(st.name, std::string("NAS"));
+    CHECK_EQ(st.workgroup, std::string());
+    CHECK(!st.file_server);
+    CHECK_EQ(st.mac, std::string());
+
+    auto cut = nbstat_response({{"PC", 0x00, 0x00}});
+    cut.resize(cut.size() - 3);  // unit ID truncated
+    CHECK_EQ(dns::parse_node_status(cut.data(), cut.size()).mac, std::string());
+    CHECK_EQ(dns::parse_node_status(cut.data(), cut.size()).name, std::string("PC"));
+}
+
 // ---- mDNS ------------------------------------------------------------------
 
 TEST("mdns: chromecast-style announcement resolves via SRV and A") {
@@ -150,6 +175,18 @@ TEST("mdns: chromecast-style announcement resolves via SRV and A") {
     CHECK_EQ(std::string(devs[0].model), std::string("Chromecast HD"));
     CHECK_EQ(std::string(devs[0].services), std::string("_googlecast._tcp"));
     CHECK_EQ(devs[0].sources, PD_SRC_MDNS);
+}
+
+TEST("mdns: only allow-listed TXT keys are kept") {
+    Message m;
+    m.ptr("_airplay._tcp.local", "Office._airplay._tcp.local");
+    m.srv("Office._airplay._tcp.local", "office-mac.local", 7000);
+    m.txt("Office._airplay._tcp.local", {"model=Mac14,2", "deviceid=AA:BB:CC:DD:EE:FF", "pk=secretkey",
+                                         "osxvers=23", "srcvers=770.8.1", "fn=Dana's Mac", "fv=p20;x"});
+    m.a("office-mac.local", "10.42.0.40");
+    auto devs = mdns_devices({{m, "10.42.0.40"}});
+    REQUIRE(devs.size() == 1);
+    CHECK_EQ(std::string(devs[0].txt), std::string("fv=p20 x;model=Mac14,2;osxvers=23;srcvers=770.8.1"));
 }
 
 TEST("mdns: records announced by a proxy go to the real host") {
@@ -308,11 +345,33 @@ TEST("ssdp: apply_description builds name, vendor and model") {
     CHECK_EQ(std::string(d.model), std::string("Roku Express 3930X"));
     CHECK_EQ(std::string(d.services), std::string("upnp:dial,upnp:player"));
 
+    CHECK_EQ(std::string(d.location), std::string());  // no LOCATION known
+
     pd_device bare = make_device("10.42.0.26");
     ssdp::apply_description("", r, bare);
     CHECK_EQ(std::string(bare.model), std::string());  // the SERVER header is not a model
     CHECK_EQ(std::string(bare.server), r.server);
     CHECK_EQ(std::string(d.server), r.server);
+}
+
+TEST("ssdp: location is kept only when it points at the device itself") {
+    ssdp::Responder r;
+    r.location = "http://10.42.0.1:5000/rootDesc.xml";
+    pd_device d = make_device("10.42.0.1");
+    ssdp::apply_description("", r, d);
+    CHECK_EQ(std::string(d.location), r.location);
+
+    pd_device other = make_device("10.42.0.10");
+    ssdp::apply_description("", r, other);  // a device pointing at someone else
+    CHECK_EQ(std::string(other.location), std::string());
+
+    CHECK(ssdp::url_on_host("http://10.42.0.1/x.xml", "10.42.0.1"));
+    CHECK(ssdp::url_on_host("http://10.42.0.1", "10.42.0.1"));
+    CHECK(!ssdp::url_on_host("http://10.42.0.11/x.xml", "10.42.0.1"));
+    CHECK(!ssdp::url_on_host("http://10.42.0.1.evil.com/x.xml", "10.42.0.1"));
+    CHECK(!ssdp::url_on_host("https://10.42.0.1/x.xml", "10.42.0.1"));
+    CHECK(!ssdp::url_on_host("http://10.42.0.1@evil/x.xml", "10.42.0.1"));
+    CHECK(!ssdp::url_on_host("http://10.42.0.1/x.xml", ""));
 }
 
 // ---- ICMP / ARP / procfs ---------------------------------------------------
@@ -437,6 +496,24 @@ TEST("util: append_csv dedupes and respects capacity") {
     CHECK_EQ(std::string(buf), std::string("_ssh._tcp,_ssh"));
 }
 
+TEST("util: append_txt and merge_txt keep the first value per key and whole pairs only") {
+    char buf[24] = "";
+    append_txt(buf, sizeof(buf), "md", "HP 4100");
+    append_txt(buf, sizeof(buf), "md", "other");  // key already present
+    append_txt(buf, sizeof(buf), "ty", "a;b\n");   // separators and controls become spaces
+    CHECK_EQ(std::string(buf), std::string("md=HP 4100;ty=a b "));
+    append_txt(buf, sizeof(buf), "osxvers", "23");  // would overflow: dropped whole
+    CHECK_EQ(std::string(buf), std::string("md=HP 4100;ty=a b "));
+    append_txt(buf, sizeof(buf), "bad=key", "x");
+    append_txt(buf, sizeof(buf), "", "x");
+    append_txt(buf, sizeof(buf), "e", "");
+    CHECK_EQ(std::string(buf), std::string("md=HP 4100;ty=a b "));
+
+    char merged[64] = "md=A";
+    merge_txt(merged, sizeof(merged), "md=B;ci=5;junk;fv=1");
+    CHECK_EQ(std::string(merged), std::string("md=A;ci=5;fv=1"));
+}
+
 TEST("util: split_csv handles quotes") {
     auto cols = split_csv("MA-L,286FB9,\"Nokia Shanghai Bell Co., Ltd.\",\"Say \"\"hi\"\"\"\r");
     REQUIRE(cols.size() == 4);
@@ -476,6 +553,29 @@ TEST("merger: first sight and new facts trigger updates, repeats do not") {
     CHECK_EQ(std::string(out.hostname), std::string("Living Room TV"));  // first name sticks
     CHECK_EQ(std::string(out.services), std::string("_googlecast._tcp,upnp:dial"));
     CHECK_EQ(m.size(), size_t{1});
+}
+
+TEST("merger: NetBIOS, TXT and location merge like the other facts") {
+    DeviceMerger m;
+    pd_device out;
+    pd_device icmp = make_device("10.42.0.50");
+    copy_str(icmp.netbios, sizeof(icmp.netbios), std::string("DESKTOP-7Q2/WORKGROUP"));
+    m.add(icmp, &out);
+
+    pd_device mdns = make_device("10.42.0.50");
+    copy_str(mdns.txt, sizeof(mdns.txt), std::string("md=A;ci=5"));
+    copy_str(mdns.netbios, sizeof(mdns.netbios), std::string("OTHER"));
+    REQUIRE(m.add(mdns, &out));
+    CHECK_EQ(std::string(out.netbios), std::string("DESKTOP-7Q2/WORKGROUP"));
+    CHECK_EQ(std::string(out.txt), std::string("md=A;ci=5"));
+
+    pd_device ssdp = make_device("10.42.0.50");
+    copy_str(ssdp.txt, sizeof(ssdp.txt), std::string("md=B;fv=2"));
+    copy_str(ssdp.location, sizeof(ssdp.location), std::string("http://10.42.0.50/d.xml"));
+    REQUIRE(m.add(ssdp, &out));
+    CHECK_EQ(std::string(out.txt), std::string("md=A;ci=5;fv=2"));
+    CHECK_EQ(std::string(out.location), std::string("http://10.42.0.50/d.xml"));
+    CHECK(!m.add(ssdp, &out));
 }
 
 TEST("merger: randomized-MAC placeholder yields to a real vendor only") {

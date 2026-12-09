@@ -1,5 +1,4 @@
 import '../scanner/domain/discovered_device.dart';
-import 'recognition_rules.dart';
 
 /// What a kind of device looks like on the network, so a label the user
 /// gives one device can be offered for others like it.
@@ -23,7 +22,7 @@ abstract final class Fingerprint {
       'm=${model ?? ''}',
       's=$services',
       'r=${server ?? ''}',
-      't=${_initialTtl(d.ttl) ?? ''}',
+      't=${initialTtl(d.ttl) ?? ''}',
       'h=${hostShape(d.hostname) ?? ''}',
     ].join('|');
   }
@@ -50,7 +49,7 @@ abstract final class Fingerprint {
   static String _withoutVersions(String s) => s.toLowerCase().replaceAll(RegExp(r'\d[\w.\-]*'), '#');
 
   /// Hosts start at 32, 64, 128 or 255 and every router hop takes one off.
-  static int? _initialTtl(int? ttl) {
+  static int? initialTtl(int? ttl) {
     if (ttl == null || ttl <= 0) return null;
     for (final start in const [32, 64, 128]) {
       if (ttl <= start) return start;
@@ -58,3 +57,21 @@ abstract final class Fingerprint {
     return 255;
   }
 }
+
+/// Hostname words that name a kind of device, never a person. A device's
+/// fingerprint keeps these and blanks every other word. They stay in code,
+/// not in the rule pack (rule_pack.dart): changing them changes fingerprints,
+/// which would orphan the labels the user taught.
+const hostWords = <String>{
+  'iphone', 'ipad', 'macbook', 'imac', 'mac', 'mini', 'air', 'pro', 'appletv', 'homepod', 'watch',
+  'android', 'galaxy', 'pixel', 'oneplus', 'xiaomi', 'redmi',
+  'desktop', 'laptop', 'pc', 'workstation', 'server', 'nas', 'diskstation', 'ds',
+  'printer', 'hp', 'epson', 'brother', 'canon', 'officejet', 'laserjet', 'deskjet', 'envy', 'npi',
+  'chromecast', 'nest', 'google', 'home', 'echo', 'amazon', 'kindle', 'fire', 'firetv', 'roku', 'sonos',
+  'tv', 'samsung', 'lg', 'webos', 'tizen', 'bravia', 'sony', 'xbox', 'playstation', 'ps4', 'ps5', 'switch',
+  'esp', 'esp32', 'esp8266', 'tasmota', 'shelly', 'wled', 'tuya', 'wiz', 'hue', 'kasa', 'tapo', 'ring',
+  'camera', 'cam', 'doorbell', 'thermostat', 'plug', 'bulb', 'light', 'speaker',
+  'raspberrypi', 'pi', 'proxmox', 'pve', 'ubuntu', 'debian', 'unraid', 'truenas', 'synology', 'qnap',
+  'router', 'ap', 'unifi', 'udm', 'archer', 'deco', 'orbi', 'eero', 'gateway',
+  'thinkpad', 'thinkcentre', 'ideapad', 'legion', 'dell', 'optiplex', 'latitude', 'xps', 'surface',
+};

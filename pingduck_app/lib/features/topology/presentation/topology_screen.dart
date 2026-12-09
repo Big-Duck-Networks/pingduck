@@ -7,6 +7,7 @@ import '../../../core/theme/pingduck_colors.dart';
 import '../../../core/theme/pingduck_theme.dart';
 import '../../../core/widgets/pd_widgets.dart';
 import '../../device_details/application/diagnostics_controller.dart';
+import '../../recognition/learned_labels.dart';
 import '../../scanner/application/scan_controller.dart';
 import '../../scanner/domain/device_kind.dart';
 import '../../scanner/domain/discovered_device.dart';
@@ -37,6 +38,7 @@ class TopologyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scan = ref.watch(scanControllerProvider);
+    final taught = ref.watch(learnedLabelsProvider).value;
     final group = ref.watch(_groupProvider);
     final focusIp = ref.watch(_focusProvider);
 
@@ -107,6 +109,12 @@ class TopologyScreen extends ConsumerWidget {
                     devices: shown,
                     gatewayIp: gatewayIp,
                     kindOf: scan.kindOf,
+                    labelOf: (d) {
+                      // A device with no name of its own shows what it is.
+                      if (d.customName != null || d.hostname != null) return d.displayName;
+                      return recognitionOf(d, scan.kindOf(d), taught).summary?.value ??
+                          (d.displayName == d.ip ? d.shortIp : d.displayName);
+                    },
                     focusIp: focus?.ip,
                     onTap: (d) => ref.read(_focusProvider.notifier).set(d.ip),
                   ),
@@ -138,6 +146,7 @@ class _TopologyMap extends StatelessWidget {
     required this.devices,
     required this.gatewayIp,
     required this.kindOf,
+    required this.labelOf,
     required this.focusIp,
     required this.onTap,
   });
@@ -145,6 +154,7 @@ class _TopologyMap extends StatelessWidget {
   final List<DiscoveredDevice> devices;
   final String? gatewayIp;
   final DeviceKind Function(DiscoveredDevice) kindOf;
+  final String Function(DiscoveredDevice) labelOf;
   final String? focusIp;
   final ValueChanged<DiscoveredDevice> onTap;
 
@@ -189,7 +199,7 @@ class _TopologyMap extends StatelessWidget {
                     border: Border.all(color: d.ip == focusIp ? PingDuckColors.keyline : PingDuckColors.hairline),
                   ),
                   child: Text(
-                    d.displayName == d.ip ? d.shortIp : d.displayName,
+                    labelOf(d),
                     style: PdText.code.copyWith(fontSize: 10, color: d.isOnline ? PingDuckColors.ink : PingDuckColors.inkMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

@@ -1,6 +1,7 @@
 // Lifecycle, shared helpers, and small diagnostics (WoL, port scan, rDNS).
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <mutex>
 #include <new>
@@ -97,6 +98,42 @@ void append_csv(char* dst, size_t cap, const std::string& item) {
     }
     std::string next = cur.empty() ? item : cur + "," + item;
     if (next.size() < cap) copy_str(dst, cap, next);
+}
+
+// Bindings (Rust, Dart) mirror this layout by hand; keep them in step.
+static_assert(sizeof(pd_device) == 1744, "pd_device layout changed");
+static_assert(offsetof(pd_device, ttl) == 1164 && offsetof(pd_device, netbios) == 1168 &&
+                  offsetof(pd_device, txt) == 1200 && offsetof(pd_device, location) == 1584,
+              "pd_device offsets changed");
+
+void append_txt(char* dst, size_t cap, const std::string& key, const std::string& value) {
+    if (key.empty() || value.empty() || key.find_first_of("=;") != std::string::npos) return;
+    std::string cur(dst);
+    size_t start = 0;
+    while (start < cur.size()) {
+        size_t end = cur.find(';', start);
+        if (end == std::string::npos) end = cur.size();
+        if (cur.compare(start, key.size() + 1, key + "=") == 0) return;
+        start = end + 1;
+    }
+    std::string v = value;
+    for (char& c : v)
+        if (c == ';' || static_cast<unsigned char>(c) < 0x20) c = ' ';
+    std::string next = cur.empty() ? key + "=" + v : cur + ";" + key + "=" + v;
+    if (next.size() < cap) copy_str(dst, cap, next);
+}
+
+void merge_txt(char* dst, size_t cap, const char* src) {
+    std::string s(src);
+    size_t start = 0;
+    while (start < s.size()) {
+        size_t end = s.find(';', start);
+        if (end == std::string::npos) end = s.size();
+        std::string pair = s.substr(start, end - start);
+        size_t eq = pair.find('=');
+        if (eq != std::string::npos) append_txt(dst, cap, pair.substr(0, eq), pair.substr(eq + 1));
+        start = end + 1;
+    }
 }
 
 pd_device make_device(const std::string& ip) {

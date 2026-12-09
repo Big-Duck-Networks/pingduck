@@ -131,24 +131,71 @@ std::vector<uint8_t> nbstat_query(uint16_t id) {
 
 }  // namespace
 
-std::string parse_nbstat(const uint8_t* buf, size_t n) {
+NodeStatus parse_node_status(const uint8_t* buf, size_t n) {
+    NodeStatus st;
     Reader r{buf, n};
     uint16_t id, flags, qd, an, ns, ar;
-    if (!r.u16(id) || !r.u16(flags) || !r.u16(qd) || !r.u16(an) || !r.u16(ns) || !r.u16(ar) || an == 0) return {};
+    if (!r.u16(id) || !r.u16(flags) || !r.u16(qd) || !r.u16(an) || !r.u16(ns) || !r.u16(ar) || an == 0) return st;
     std::string owner;
     uint16_t type, cls, ttl_hi, ttl_lo, rdlen;
-    if (!r.name(owner) || !r.u16(type) || !r.u16(cls) || !r.u16(ttl_hi) || !r.u16(ttl_lo) || !r.u16(rdlen)) return {};
-    if (type != 0x21 || r.off >= n) return {};
+    if (!r.name(owner) || !r.u16(type) || !r.u16(cls) || !r.u16(ttl_hi) || !r.u16(ttl_lo) || !r.u16(rdlen)) return st;
+    if (type != 0x21 || r.off >= n) return st;
     size_t count = buf[r.off++];
-    for (size_t i = 0; i < count && r.off + 18 <= n; ++i, r.off += 18) {
+    size_t i = 0;
+    for (; i < count && r.off + 18 <= n; ++i, r.off += 18) {
         const uint8_t* e = buf + r.off;
         bool group = (e[16] & 0x80) != 0;
-        if (e[15] != 0x00 || group) continue;
         std::string name(reinterpret_cast<const char*>(e), 15);
         name.erase(name.find_last_not_of(' ') + 1);
-        if (!name.empty()) return name;
+        // Names are printable; anything else is junk, not a name.
+        bool printable = !name.empty();
+        for (char c : name)
+            if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) > 0x7e) printable = false;
+        if (!printable) continue;
+        if (e[15] == 0x00 && !group && st.name.empty()) st.name = name;
+        else if (e[15] == 0x00 && group && st.workgroup.empty()) st.workgroup = name;
+        else if (e[15] == 0x20 && !group) st.file_server = true;
     }
-    return {};
+    // The statistics block after the names starts with the unit ID, which
+    // Windows fills with the adapter's MAC and Samba leaves zero.
+    if (i == count && r.off + 6 <= n) {
+        const uint8_t* mac = buf + r.off;
+        bool zero = true;
+        for (int k = 0; k < 6; ++k) zero = zero && mac[k] == 0;
+        if (!zero) st.mac = mac_to_string(mac);
+    }
+    return st;
+}
+
+std::string parse_nbstat(const uint8_t* buf, size_t n) { return parse_node_status(buf, n).name; }
+
+bool node_status(const std::string& ip, int timeout_ms, NodeStatus& out) {
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(137);
+    if (inet_pton(AF_INET, ip.c_str(), &a.sin_addr) != 1) return false;
+    Socket s(open_udp_socket(0, false));
+    if (!s.valid()) return false;
+    static thread_local std::mt19937 rng{std::random_device{}()};
+    auto q = nbstat_query(static_cast<uint16_t>(rng()));
+    if (sendto(s.fd, reinterpret_cast<const char*>(q.data()), static_cast<int>(q.size()), 0,
+               reinterpret_cast<sockaddr*>(&a), sizeof(a)) < 0)
+        return false;
+    int64_t deadline = now_ms() + timeout_ms;
+    uint8_t buf[1500];
+    for (;;) {
+        int remaining = static_cast<int>(deadline - now_ms());
+        if (remaining <= 0 || wait_readable(s.fd, remaining) <= 0) return false;
+        sockaddr_in from{};
+        socklen_t fl = sizeof(from);
+        int n = static_cast<int>(recvfrom(s.fd, reinterpret_cast<char*>(buf), sizeof(buf), 0,
+                                          reinterpret_cast<sockaddr*>(&from), &fl));
+        if (n < 12 || from.sin_addr.s_addr != a.sin_addr.s_addr) continue;
+        NodeStatus st = parse_node_status(buf, static_cast<size_t>(n));
+        if (st.name.empty()) return false;
+        out = std::move(st);
+        return true;
+    }
 }
 
 namespace {

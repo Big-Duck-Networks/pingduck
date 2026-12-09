@@ -28,7 +28,8 @@ export 'src/bindings.g.dart'
         PD_SRC_MDNS,
         PD_SRC_SSDP,
         PD_SRC_ARP,
-        PD_SRC_DNS;
+        PD_SRC_DNS,
+        PD_SRC_NETBIOS;
 
 /// A device as reported by the core. Each report for an IP carries the full
 /// merged record, so consumers can upsert by [ip].
@@ -44,6 +45,9 @@ class PdDevice {
     this.sources = 0,
     this.server,
     this.ttl,
+    this.netbios,
+    this.txt = const {},
+    this.location,
   });
 
   final String ip;
@@ -63,6 +67,15 @@ class PdDevice {
   /// TTL of the ICMP echo reply.
   final int? ttl;
 
+  /// NetBIOS node status: "NAME/WORKGROUP" or "NAME".
+  final String? netbios;
+
+  /// Allow-listed mDNS TXT pairs (model, OS and firmware hints only).
+  final Map<String, String> txt;
+
+  /// UPnP description URL, always on the device itself.
+  final String? location;
+
   factory PdDevice._fromNative(pd_device d) {
     final services = _string(d.services, PD_SERVICES_LEN);
     return PdDevice(
@@ -76,7 +89,23 @@ class PdDevice {
       sources: d.sources,
       server: _nonEmpty(_string(d.server, PD_SERVER_LEN)),
       ttl: d.ttl > 0 ? d.ttl : null,
+      netbios: _nonEmpty(_string(d.netbios, PD_NETBIOS_LEN)),
+      txt: parseTxt(_string(d.txt, PD_TXT_LEN)),
+      location: _nonEmpty(_string(d.location, PD_LOCATION_LEN)),
     );
+  }
+
+  /// "key=value;key=value" (the core's format) to a map; the first value per
+  /// key wins and malformed pairs are skipped.
+  static Map<String, String> parseTxt(String s) {
+    if (s.isEmpty) return const {};
+    final out = <String, String>{};
+    for (final pair in s.split(';')) {
+      final eq = pair.indexOf('=');
+      if (eq <= 0 || eq == pair.length - 1) continue;
+      out.putIfAbsent(pair.substring(0, eq), () => pair.substring(eq + 1));
+    }
+    return Map.unmodifiable(out);
   }
 
   @override

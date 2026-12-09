@@ -172,6 +172,16 @@ void apply_description(const std::string& xml, const Responder& r, pd_device& d)
     copy_str(d.model, sizeof(d.model), model);
     copy_str(d.server, sizeof(d.server), r.server);
     append_csv(d.services, sizeof(d.services), short_type(xml_tag(xml, "deviceType")));
+    if (r.location.size() < sizeof(d.location) && url_on_host(r.location, d.ip))
+        copy_str(d.location, sizeof(d.location), r.location);
+}
+
+bool url_on_host(const std::string& url, const std::string& ip) {
+    const std::string scheme = "http://";
+    if (ip.empty() || url.compare(0, scheme.size(), scheme) != 0) return false;
+    size_t start = scheme.size();
+    size_t end = url.find_first_of(":/?#", start);
+    return url.substr(start, end == std::string::npos ? std::string::npos : end - start) == ip;
 }
 
 }  // namespace pd::ssdp

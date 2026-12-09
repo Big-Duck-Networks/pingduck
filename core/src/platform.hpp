@@ -113,6 +113,13 @@ inline void copy_str(char* dst, size_t cap, const std::string& src) {
 // Appends `item` to a comma-separated list held in a fixed buffer, skipping duplicates.
 void append_csv(char* dst, size_t cap, const std::string& item);
 
+// Appends "key=value" to a ';'-separated list held in a fixed buffer. Skips a
+// key that is already present and a pair that does not fit whole. ';' and
+// control characters in the value become spaces.
+void append_txt(char* dst, size_t cap, const std::string& key, const std::string& value);
+// Adds every pair of `src` (same format) to `dst` with append_txt.
+void merge_txt(char* dst, size_t cap, const char* src);
+
 pd_device make_device(const std::string& ip);
 
 }  // namespace pd

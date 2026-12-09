@@ -20,6 +20,14 @@ namespace pd {
 namespace dns {
 // Returns the PTR target answering `qname`, or "" if the message has none.
 std::string find_ptr_answer(const uint8_t* buf, size_t n, const std::string& qname);
+// What a NetBIOS node status response says about a host.
+struct NodeStatus {
+    std::string name;       // first unique workstation (<00>) name
+    std::string workgroup;  // first group <00> name (workgroup or domain)
+    bool file_server = false;  // registers <20>, the file server service
+    std::string mac;        // "aa:bb:cc:dd:ee:ff" from the unit ID, "" if absent or zero
+};
+NodeStatus parse_node_status(const uint8_t* buf, size_t n);
 // First unique workstation (<00>) name in a NetBIOS node status response.
 std::string parse_nbstat(const uint8_t* buf, size_t n);
 }  // namespace dns
@@ -73,8 +81,10 @@ std::string short_type(const std::string& st);
 std::string xml_tag(const std::string& xml, const std::string& tag);
 // Folds an M-SEARCH reply or NOTIFY into `r`. Returns false if `msg` is neither.
 bool note_response(const std::string& msg, Responder& r);
-// Fills name/vendor/model/services of `d` from a device description document.
+// Fills name/vendor/model/services/location of `d` from a device description document.
 void apply_description(const std::string& xml, const Responder& r, pd_device& d);
+// True if `url` is an http:// URL whose host is exactly `ip`.
+bool url_on_host(const std::string& url, const std::string& ip);
 
 }  // namespace ssdp
 

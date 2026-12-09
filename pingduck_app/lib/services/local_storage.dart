@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'package:pingduck_core/pingduck_core.dart' show PdDevice;
+
 import '../features/scanner/domain/discovered_device.dart';
 import '../features/scanner/domain/remote_device.dart';
 
@@ -47,6 +49,12 @@ class Devices extends Table {
   /// Recognition signals: ping reply TTL and SSDP SERVER header.
   IntColumn get ttl => integer().nullable()();
   TextColumn get server => text().nullable()();
+
+  /// Recognition signals from core 0.3: NetBIOS "NAME/WORKGROUP", allow-listed
+  /// mDNS TXT pairs as "key=value;key=value", and the UPnP description URL.
+  TextColumn get netbios => text().nullable()();
+  TextColumn get txt => text().nullable()();
+  TextColumn get location => text().nullable()();
 
   /// What the user says the device is; overrides recognition per field.
   TextColumn get labelBrand => text().nullable()();
@@ -106,7 +114,7 @@ class LocalStore extends _$LocalStore {
   LocalStore([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'pingduck'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -123,6 +131,11 @@ class LocalStore extends _$LocalStore {
             await _addColumn(m, devices, devices.labelModel);
             await _addColumn(m, devices, devices.labelOs);
             await _createTable(m, learnedLabels);
+          }
+          if (from < 7) {
+            await _addColumn(m, devices, devices.netbios);
+            await _addColumn(m, devices, devices.txt);
+            await _addColumn(m, devices, devices.location);
           }
         },
         beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),
@@ -353,6 +366,9 @@ class LocalStore extends _$LocalStore {
         isKnown: r.isKnown,
         ttl: r.ttl,
         server: r.server,
+        netbios: r.netbios,
+        txt: r.txt == null ? const {} : PdDevice.parseTxt(r.txt!),
+        location: r.location,
         label: r.labelBrand == null && r.labelModel == null && r.labelOs == null
             ? null
             : DeviceLabel(brand: r.labelBrand, model: r.labelModel, os: r.labelOs),
@@ -376,6 +392,9 @@ class LocalStore extends _$LocalStore {
         isKnown: Value(d.isKnown),
         ttl: Value(d.ttl),
         server: Value(d.server),
+        netbios: Value(d.netbios),
+        txt: Value(d.txt.isEmpty ? null : [for (final e in d.txt.entries) '${e.key}=${e.value}'].join(';')),
+        location: Value(d.location),
         labelBrand: Value(d.label?.brand),
         labelModel: Value(d.label?.model),
         labelOs: Value(d.label?.os),

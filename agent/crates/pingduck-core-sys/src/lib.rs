@@ -33,6 +33,10 @@ pub struct PdDevice {
     pub sources: u32,
     pub server: [c_char; 96],
     pub ttl: i32,
+    // Appended in core 0.3.
+    pub netbios: [c_char; 32],
+    pub txt: [c_char; 384],
+    pub location: [c_char; 160],
 }
 
 type PdDeviceCb = extern "C" fn(dev: *const PdDevice, user: *mut c_void);
@@ -57,6 +61,7 @@ extern "C" {
     pub fn pd_cancel();
     pub fn pd_oui_load(csv_path: *const c_char) -> c_int;
     fn pd_scan(cidr: *const c_char, timeout_ms: c_int, flags: u32, cb: PdDeviceCb, user: *mut c_void) -> c_int;
+    fn pd_port_scan(ip: *const c_char, ports: *const u16, count: c_int, timeout_ms: c_int, open_out: *mut u8) -> c_int;
 
     fn pdsys_describe(
         xml: *const c_char,
@@ -121,6 +126,12 @@ pub struct Device {
     pub server: String,
     /// TTL of the ICMP echo reply, -1 if unknown.
     pub ttl: i32,
+    /// NetBIOS node status, "NAME/WORKGROUP" or "NAME", or empty.
+    pub netbios: String,
+    /// Allow-listed mDNS TXT pairs, "key=value;key=value", or empty.
+    pub txt: String,
+    /// UPnP description URL on the device itself, or empty.
+    pub location: String,
 }
 
 impl Device {
@@ -135,6 +146,9 @@ impl Device {
             rtt_ms: d.rtt_ms,
             server: field(&d.server),
             ttl: d.ttl,
+            netbios: field(&d.netbios),
+            txt: field(&d.txt),
+            location: field(&d.location),
         }
     }
 }
@@ -190,6 +204,20 @@ pub fn scan(cidr: Option<&str>, timeout_ms: i32, flags: u32) -> Result<Vec<Devic
         PD_ERR_CANCELLED => Err(ScanError::Cancelled),
         rc if rc < 0 => Err(ScanError::Failed { code: rc, message: strerror(rc) }),
         _ => Ok(seen.into_values().collect()),
+    }
+}
+
+/// TCP connect scan of `ports` on `ip` (blocking, about `timeout_ms` per
+/// batch of 32). Returns the ports that accepted, in the order given.
+pub fn port_scan(ip: &str, ports: &[u16], timeout_ms: i32) -> Result<Vec<u16>, ScanError> {
+    let ip_c = CString::new(ip).map_err(|_| ScanError::Failed { code: -1, message: "bad ip".into() })?;
+    let mut open = vec![0u8; ports.len()];
+    // SAFETY: `ports` and `open` are valid for `ports.len()` elements during the call.
+    let rc = unsafe { pd_port_scan(ip_c.as_ptr(), ports.as_ptr(), ports.len() as c_int, timeout_ms, open.as_mut_ptr()) };
+    match rc {
+        PD_ERR_CANCELLED => Err(ScanError::Cancelled),
+        rc if rc < 0 => Err(ScanError::Failed { code: rc, message: strerror(rc) }),
+        _ => Ok(ports.iter().zip(&open).filter(|(_, &o)| o != 0).map(|(&p, _)| p).collect()),
     }
 }
 
@@ -252,6 +280,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn port_scan_finds_a_listening_port() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let open = listener.local_addr().unwrap().port();
+        let closed = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        assert_eq!(port_scan("127.0.0.1", &[closed, open], 500), Ok(vec![open]));
+        assert!(matches!(port_scan("not-an-ip", &[80], 100), Err(ScanError::Failed { .. })));
+    }
+
+    #[test]
     fn interface_layout_matches_the_header() {
         // 64 + 5 * 16 + 18 + 1 = 163 bytes, no padding (all char arrays).
         assert_eq!(std::mem::size_of::<PdInterface>(), 163);
@@ -261,7 +301,11 @@ mod tests {
     fn device_layout_matches_the_header() {
         // 16 + 18 + 256 + 128 + 128 + 512 = 1058, padded to 1060 for the
         // int32 fields, + 4 + 4, then server[96] and ttl (appended in core 0.2).
-        assert_eq!(std::mem::size_of::<PdDevice>(), 1168);
+        // netbios[32], txt[384] and location[160] appended in core 0.3.
+        assert_eq!(std::mem::size_of::<PdDevice>(), 1744);
+        assert_eq!(std::mem::offset_of!(PdDevice, netbios), 1168);
+        assert_eq!(std::mem::offset_of!(PdDevice, txt), 1200);
+        assert_eq!(std::mem::offset_of!(PdDevice, location), 1584);
         assert_eq!(std::mem::offset_of!(PdDevice, rtt_ms), 1060);
         assert_eq!(std::mem::offset_of!(PdDevice, server), 1068);
         assert_eq!(std::mem::offset_of!(PdDevice, ttl), 1164);

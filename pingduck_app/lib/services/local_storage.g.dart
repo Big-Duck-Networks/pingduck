@@ -644,6 +644,37 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _netbiosMeta = const VerificationMeta(
+    'netbios',
+  );
+  @override
+  late final GeneratedColumn<String> netbios = GeneratedColumn<String>(
+    'netbios',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _txtMeta = const VerificationMeta('txt');
+  @override
+  late final GeneratedColumn<String> txt = GeneratedColumn<String>(
+    'txt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _locationMeta = const VerificationMeta(
+    'location',
+  );
+  @override
+  late final GeneratedColumn<String> location = GeneratedColumn<String>(
+    'location',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _labelBrandMeta = const VerificationMeta(
     'labelBrand',
   );
@@ -696,6 +727,9 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     isKnown,
     ttl,
     server,
+    netbios,
+    txt,
+    location,
     labelBrand,
     labelModel,
     labelOs,
@@ -815,6 +849,24 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         server.isAcceptableOrUnknown(data['server']!, _serverMeta),
       );
     }
+    if (data.containsKey('netbios')) {
+      context.handle(
+        _netbiosMeta,
+        netbios.isAcceptableOrUnknown(data['netbios']!, _netbiosMeta),
+      );
+    }
+    if (data.containsKey('txt')) {
+      context.handle(
+        _txtMeta,
+        txt.isAcceptableOrUnknown(data['txt']!, _txtMeta),
+      );
+    }
+    if (data.containsKey('location')) {
+      context.handle(
+        _locationMeta,
+        location.isAcceptableOrUnknown(data['location']!, _locationMeta),
+      );
+    }
     if (data.containsKey('label_brand')) {
       context.handle(
         _labelBrandMeta,
@@ -910,6 +962,18 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         DriftSqlType.string,
         data['${effectivePrefix}server'],
       ),
+      netbios: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}netbios'],
+      ),
+      txt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}txt'],
+      ),
+      location: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location'],
+      ),
       labelBrand: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}label_brand'],
@@ -954,6 +1018,12 @@ class Device extends DataClass implements Insertable<Device> {
   final int? ttl;
   final String? server;
 
+  /// Recognition signals from core 0.3: NetBIOS "NAME/WORKGROUP", allow-listed
+  /// mDNS TXT pairs as "key=value;key=value", and the UPnP description URL.
+  final String? netbios;
+  final String? txt;
+  final String? location;
+
   /// What the user says the device is; overrides recognition per field.
   final String? labelBrand;
   final String? labelModel;
@@ -976,6 +1046,9 @@ class Device extends DataClass implements Insertable<Device> {
     required this.isKnown,
     this.ttl,
     this.server,
+    this.netbios,
+    this.txt,
+    this.location,
     this.labelBrand,
     this.labelModel,
     this.labelOs,
@@ -1021,6 +1094,15 @@ class Device extends DataClass implements Insertable<Device> {
     }
     if (!nullToAbsent || server != null) {
       map['server'] = Variable<String>(server);
+    }
+    if (!nullToAbsent || netbios != null) {
+      map['netbios'] = Variable<String>(netbios);
+    }
+    if (!nullToAbsent || txt != null) {
+      map['txt'] = Variable<String>(txt);
+    }
+    if (!nullToAbsent || location != null) {
+      map['location'] = Variable<String>(location);
     }
     if (!nullToAbsent || labelBrand != null) {
       map['label_brand'] = Variable<String>(labelBrand);
@@ -1071,6 +1153,13 @@ class Device extends DataClass implements Insertable<Device> {
       server: server == null && nullToAbsent
           ? const Value.absent()
           : Value(server),
+      netbios: netbios == null && nullToAbsent
+          ? const Value.absent()
+          : Value(netbios),
+      txt: txt == null && nullToAbsent ? const Value.absent() : Value(txt),
+      location: location == null && nullToAbsent
+          ? const Value.absent()
+          : Value(location),
       labelBrand: labelBrand == null && nullToAbsent
           ? const Value.absent()
           : Value(labelBrand),
@@ -1106,6 +1195,9 @@ class Device extends DataClass implements Insertable<Device> {
       isKnown: serializer.fromJson<bool>(json['isKnown']),
       ttl: serializer.fromJson<int?>(json['ttl']),
       server: serializer.fromJson<String?>(json['server']),
+      netbios: serializer.fromJson<String?>(json['netbios']),
+      txt: serializer.fromJson<String?>(json['txt']),
+      location: serializer.fromJson<String?>(json['location']),
       labelBrand: serializer.fromJson<String?>(json['labelBrand']),
       labelModel: serializer.fromJson<String?>(json['labelModel']),
       labelOs: serializer.fromJson<String?>(json['labelOs']),
@@ -1132,6 +1224,9 @@ class Device extends DataClass implements Insertable<Device> {
       'isKnown': serializer.toJson<bool>(isKnown),
       'ttl': serializer.toJson<int?>(ttl),
       'server': serializer.toJson<String?>(server),
+      'netbios': serializer.toJson<String?>(netbios),
+      'txt': serializer.toJson<String?>(txt),
+      'location': serializer.toJson<String?>(location),
       'labelBrand': serializer.toJson<String?>(labelBrand),
       'labelModel': serializer.toJson<String?>(labelModel),
       'labelOs': serializer.toJson<String?>(labelOs),
@@ -1156,6 +1251,9 @@ class Device extends DataClass implements Insertable<Device> {
     bool? isKnown,
     Value<int?> ttl = const Value.absent(),
     Value<String?> server = const Value.absent(),
+    Value<String?> netbios = const Value.absent(),
+    Value<String?> txt = const Value.absent(),
+    Value<String?> location = const Value.absent(),
     Value<String?> labelBrand = const Value.absent(),
     Value<String?> labelModel = const Value.absent(),
     Value<String?> labelOs = const Value.absent(),
@@ -1177,6 +1275,9 @@ class Device extends DataClass implements Insertable<Device> {
     isKnown: isKnown ?? this.isKnown,
     ttl: ttl.present ? ttl.value : this.ttl,
     server: server.present ? server.value : this.server,
+    netbios: netbios.present ? netbios.value : this.netbios,
+    txt: txt.present ? txt.value : this.txt,
+    location: location.present ? location.value : this.location,
     labelBrand: labelBrand.present ? labelBrand.value : this.labelBrand,
     labelModel: labelModel.present ? labelModel.value : this.labelModel,
     labelOs: labelOs.present ? labelOs.value : this.labelOs,
@@ -1204,6 +1305,9 @@ class Device extends DataClass implements Insertable<Device> {
       isKnown: data.isKnown.present ? data.isKnown.value : this.isKnown,
       ttl: data.ttl.present ? data.ttl.value : this.ttl,
       server: data.server.present ? data.server.value : this.server,
+      netbios: data.netbios.present ? data.netbios.value : this.netbios,
+      txt: data.txt.present ? data.txt.value : this.txt,
+      location: data.location.present ? data.location.value : this.location,
       labelBrand: data.labelBrand.present
           ? data.labelBrand.value
           : this.labelBrand,
@@ -1234,6 +1338,9 @@ class Device extends DataClass implements Insertable<Device> {
           ..write('isKnown: $isKnown, ')
           ..write('ttl: $ttl, ')
           ..write('server: $server, ')
+          ..write('netbios: $netbios, ')
+          ..write('txt: $txt, ')
+          ..write('location: $location, ')
           ..write('labelBrand: $labelBrand, ')
           ..write('labelModel: $labelModel, ')
           ..write('labelOs: $labelOs')
@@ -1242,7 +1349,7 @@ class Device extends DataClass implements Insertable<Device> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     networkId,
     ip,
     mac,
@@ -1260,10 +1367,13 @@ class Device extends DataClass implements Insertable<Device> {
     isKnown,
     ttl,
     server,
+    netbios,
+    txt,
+    location,
     labelBrand,
     labelModel,
     labelOs,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1285,6 +1395,9 @@ class Device extends DataClass implements Insertable<Device> {
           other.isKnown == this.isKnown &&
           other.ttl == this.ttl &&
           other.server == this.server &&
+          other.netbios == this.netbios &&
+          other.txt == this.txt &&
+          other.location == this.location &&
           other.labelBrand == this.labelBrand &&
           other.labelModel == this.labelModel &&
           other.labelOs == this.labelOs);
@@ -1308,6 +1421,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
   final Value<bool> isKnown;
   final Value<int?> ttl;
   final Value<String?> server;
+  final Value<String?> netbios;
+  final Value<String?> txt;
+  final Value<String?> location;
   final Value<String?> labelBrand;
   final Value<String?> labelModel;
   final Value<String?> labelOs;
@@ -1330,6 +1446,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.isKnown = const Value.absent(),
     this.ttl = const Value.absent(),
     this.server = const Value.absent(),
+    this.netbios = const Value.absent(),
+    this.txt = const Value.absent(),
+    this.location = const Value.absent(),
     this.labelBrand = const Value.absent(),
     this.labelModel = const Value.absent(),
     this.labelOs = const Value.absent(),
@@ -1353,6 +1472,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.isKnown = const Value.absent(),
     this.ttl = const Value.absent(),
     this.server = const Value.absent(),
+    this.netbios = const Value.absent(),
+    this.txt = const Value.absent(),
+    this.location = const Value.absent(),
     this.labelBrand = const Value.absent(),
     this.labelModel = const Value.absent(),
     this.labelOs = const Value.absent(),
@@ -1377,6 +1499,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Expression<bool>? isKnown,
     Expression<int>? ttl,
     Expression<String>? server,
+    Expression<String>? netbios,
+    Expression<String>? txt,
+    Expression<String>? location,
     Expression<String>? labelBrand,
     Expression<String>? labelModel,
     Expression<String>? labelOs,
@@ -1400,6 +1525,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       if (isKnown != null) 'is_known': isKnown,
       if (ttl != null) 'ttl': ttl,
       if (server != null) 'server': server,
+      if (netbios != null) 'netbios': netbios,
+      if (txt != null) 'txt': txt,
+      if (location != null) 'location': location,
       if (labelBrand != null) 'label_brand': labelBrand,
       if (labelModel != null) 'label_model': labelModel,
       if (labelOs != null) 'label_os': labelOs,
@@ -1425,6 +1553,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Value<bool>? isKnown,
     Value<int?>? ttl,
     Value<String?>? server,
+    Value<String?>? netbios,
+    Value<String?>? txt,
+    Value<String?>? location,
     Value<String?>? labelBrand,
     Value<String?>? labelModel,
     Value<String?>? labelOs,
@@ -1448,6 +1579,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       isKnown: isKnown ?? this.isKnown,
       ttl: ttl ?? this.ttl,
       server: server ?? this.server,
+      netbios: netbios ?? this.netbios,
+      txt: txt ?? this.txt,
+      location: location ?? this.location,
       labelBrand: labelBrand ?? this.labelBrand,
       labelModel: labelModel ?? this.labelModel,
       labelOs: labelOs ?? this.labelOs,
@@ -1509,6 +1643,15 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     if (server.present) {
       map['server'] = Variable<String>(server.value);
     }
+    if (netbios.present) {
+      map['netbios'] = Variable<String>(netbios.value);
+    }
+    if (txt.present) {
+      map['txt'] = Variable<String>(txt.value);
+    }
+    if (location.present) {
+      map['location'] = Variable<String>(location.value);
+    }
     if (labelBrand.present) {
       map['label_brand'] = Variable<String>(labelBrand.value);
     }
@@ -1544,6 +1687,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
           ..write('isKnown: $isKnown, ')
           ..write('ttl: $ttl, ')
           ..write('server: $server, ')
+          ..write('netbios: $netbios, ')
+          ..write('txt: $txt, ')
+          ..write('location: $location, ')
           ..write('labelBrand: $labelBrand, ')
           ..write('labelModel: $labelModel, ')
           ..write('labelOs: $labelOs, ')
@@ -2498,6 +2644,9 @@ typedef $$DevicesTableCreateCompanionBuilder =
       Value<bool> isKnown,
       Value<int?> ttl,
       Value<String?> server,
+      Value<String?> netbios,
+      Value<String?> txt,
+      Value<String?> location,
       Value<String?> labelBrand,
       Value<String?> labelModel,
       Value<String?> labelOs,
@@ -2522,6 +2671,9 @@ typedef $$DevicesTableUpdateCompanionBuilder =
       Value<bool> isKnown,
       Value<int?> ttl,
       Value<String?> server,
+      Value<String?> netbios,
+      Value<String?> txt,
+      Value<String?> location,
       Value<String?> labelBrand,
       Value<String?> labelModel,
       Value<String?> labelOs,
@@ -2636,6 +2788,21 @@ class $$DevicesTableFilterComposer
 
   ColumnFilters<String> get server => $composableBuilder(
     column: $table.server,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get netbios => $composableBuilder(
+    column: $table.netbios,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get txt => $composableBuilder(
+    column: $table.txt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get location => $composableBuilder(
+    column: $table.location,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2767,6 +2934,21 @@ class $$DevicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get netbios => $composableBuilder(
+    column: $table.netbios,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get txt => $composableBuilder(
+    column: $table.txt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get labelBrand => $composableBuilder(
     column: $table.labelBrand,
     builder: (column) => ColumnOrderings(column),
@@ -2867,6 +3049,15 @@ class $$DevicesTableAnnotationComposer
   GeneratedColumn<String> get server =>
       $composableBuilder(column: $table.server, builder: (column) => column);
 
+  GeneratedColumn<String> get netbios =>
+      $composableBuilder(column: $table.netbios, builder: (column) => column);
+
+  GeneratedColumn<String> get txt =>
+      $composableBuilder(column: $table.txt, builder: (column) => column);
+
+  GeneratedColumn<String> get location =>
+      $composableBuilder(column: $table.location, builder: (column) => column);
+
   GeneratedColumn<String> get labelBrand => $composableBuilder(
     column: $table.labelBrand,
     builder: (column) => column,
@@ -2949,6 +3140,9 @@ class $$DevicesTableTableManager
                 Value<bool> isKnown = const Value.absent(),
                 Value<int?> ttl = const Value.absent(),
                 Value<String?> server = const Value.absent(),
+                Value<String?> netbios = const Value.absent(),
+                Value<String?> txt = const Value.absent(),
+                Value<String?> location = const Value.absent(),
                 Value<String?> labelBrand = const Value.absent(),
                 Value<String?> labelModel = const Value.absent(),
                 Value<String?> labelOs = const Value.absent(),
@@ -2971,6 +3165,9 @@ class $$DevicesTableTableManager
                 isKnown: isKnown,
                 ttl: ttl,
                 server: server,
+                netbios: netbios,
+                txt: txt,
+                location: location,
                 labelBrand: labelBrand,
                 labelModel: labelModel,
                 labelOs: labelOs,
@@ -2995,6 +3192,9 @@ class $$DevicesTableTableManager
                 Value<bool> isKnown = const Value.absent(),
                 Value<int?> ttl = const Value.absent(),
                 Value<String?> server = const Value.absent(),
+                Value<String?> netbios = const Value.absent(),
+                Value<String?> txt = const Value.absent(),
+                Value<String?> location = const Value.absent(),
                 Value<String?> labelBrand = const Value.absent(),
                 Value<String?> labelModel = const Value.absent(),
                 Value<String?> labelOs = const Value.absent(),
@@ -3017,6 +3217,9 @@ class $$DevicesTableTableManager
                 isKnown: isKnown,
                 ttl: ttl,
                 server: server,
+                netbios: netbios,
+                txt: txt,
+                location: location,
                 labelBrand: labelBrand,
                 labelModel: labelModel,
                 labelOs: labelOs,
