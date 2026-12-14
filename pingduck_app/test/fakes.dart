@@ -9,6 +9,7 @@ import 'package:pingduck_app/features/agent/data/agent_repository.dart';
 import 'package:pingduck_app/features/agent/domain/agent_platform.dart';
 import 'package:pingduck_app/features/agent/domain/agent_unit.dart';
 import 'package:pingduck_app/features/auth/account_auth.dart';
+import 'package:pingduck_app/features/recognition/shared_recognition.dart';
 import 'package:pingduck_app/features/scanner/domain/discovered_device.dart';
 import 'package:pingduck_app/features/scanner/domain/remote_device.dart';
 import 'package:pingduck_app/services/analytics.dart';
@@ -473,5 +474,30 @@ class FakeAnalytics implements Analytics {
   Future<void> captureException(Object error, {StackTrace? stackTrace}) async {
     if (!enabled) return;
     exceptions.add(error);
+  }
+}
+
+/// The shared recognition RPCs, in memory.
+class FakeRecognitionRepository implements RecognitionRepository {
+  final answers = <String, DeviceLabel>{};
+  final votes = <(String, DeviceLabel)>[];
+  final batches = <List<String>>[];
+  bool offline = false;
+
+  /// Set to hold [recognize] calls open until it completes.
+  Completer<void>? gate;
+
+  @override
+  Future<void> vote(String fingerprint, DeviceLabel label) async {
+    if (offline) throw Exception('offline');
+    votes.add((fingerprint, label));
+  }
+
+  @override
+  Future<Map<String, DeviceLabel>> recognize(List<String> fingerprints) async {
+    batches.add(fingerprints);
+    await gate?.future;
+    if (offline) throw Exception('offline');
+    return {for (final f in fingerprints) f: ?answers[f]};
   }
 }

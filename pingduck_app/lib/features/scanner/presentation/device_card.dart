@@ -169,23 +169,33 @@ class DeviceCard extends StatelessWidget {
 
   /// MAC and what the device is when known; otherwise what it is (or the
   /// vendor/model) alone. Nothing is shown for facts the app does not have.
-  /// A guess is marked "likely", as in Node Inspect.
+  /// A guess is marked "likely" and other users' answer "community", as in
+  /// Node Inspect.
   Widget _identityLine(DiscoveredDevice d) {
     final parts = <InlineSpan>[];
     final what = recognition?.summary;
-    final likely = TextSpan(text: ' · likely', style: PdText.code.copyWith(color: PingDuckColors.inkMuted));
+    final source = what == null
+        ? null
+        : what.isGuess
+            ? 'likely'
+            : what.isCommunity
+                ? 'community'
+                : null;
+    final tag = source == null
+        ? null
+        : TextSpan(text: ' · $source', style: PdText.code.copyWith(color: PingDuckColors.inkMuted));
     if (d.mac != null) {
       parts.add(TextSpan(text: 'MAC: ', style: PdText.code.copyWith(color: PingDuckColors.inkMuted)));
       parts.add(TextSpan(text: d.mac!.toUpperCase(), style: PdText.code));
       if (what != null && what.value != d.displayName) {
         parts.add(TextSpan(text: ' (${what.value})', style: PdText.code.copyWith(color: PingDuckColors.route)));
-        if (what.isGuess) parts.add(likely);
+        if (tag != null) parts.add(tag);
       } else if (d.vendor != null && !d.hasPrivateMac) {
         parts.add(TextSpan(text: ' (${d.vendorName})', style: PdText.code.copyWith(color: PingDuckColors.route)));
       }
     } else if (what != null && what.value != d.displayName) {
       parts.add(TextSpan(text: what.value, style: PdText.code.copyWith(color: PingDuckColors.inkSecondary)));
-      if (what.isGuess) parts.add(likely);
+      if (tag != null) parts.add(tag);
     } else if ((d.vendor != null && d.vendorName != d.displayName) || (d.model != null && d.model != d.displayName)) {
       final what = [
         if (d.vendorName != d.displayName) d.vendorName,

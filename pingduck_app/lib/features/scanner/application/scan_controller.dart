@@ -12,6 +12,7 @@ import '../../../services/scan_quota.dart';
 import '../../auth/session.dart';
 import '../../recognition/fingerprint.dart';
 import '../../recognition/learned_labels.dart';
+import '../../recognition/shared_recognition.dart';
 import '../domain/device_kind.dart';
 import '../domain/discovered_device.dart';
 
@@ -246,6 +247,7 @@ class ScanController extends Notifier<ScanState> {
         lastScanAt: now,
       );
       await _persist(networkId, now, lan.ssid);
+      if (ref.mounted) lookupShared();
       unawaited(analytics.capture('scan finished', {
         'automatic': automatic,
         'cancelled': summary.cancelled,
@@ -283,13 +285,20 @@ class ScanController extends Notifier<ScanState> {
       devices[c.ip] = live == null ? c : live.merge(c).copyWith(isKnown: c.isKnown);
     }
     state = state.copyWith(devices: devices);
+    lookupShared();
   }
+
+  /// Asks the shared database about the devices on screen, in the background.
+  void lookupShared() => unawaited(
+        ref.read(sharedRecognitionProvider).lookup([for (final d in state.devices.values) ?Fingerprint.of(d)]),
+      );
 
   Future<void> clearInventory() async {
     if (state.isScanning) return;
     await _store.clearInventory();
     if (!ref.mounted) return;
     ref.invalidate(learnedLabelsProvider);
+    ref.invalidate(communityLabelsProvider);
     state = ScanState(lan: state.lan);
   }
 
@@ -307,13 +316,15 @@ class ScanController extends Notifier<ScanState> {
         return n == null || n.isEmpty ? d.copyWith(clearNotes: true) : d.copyWith(notes: n);
       });
 
-  /// Saves what the user says the device is, and remembers it for devices
-  /// with the same fingerprint. An empty label goes back to recognition.
+  /// Saves what the user says the device is, remembers it for devices with the
+  /// same fingerprint and, for a signed-in account, sends it as their vote to
+  /// the shared database. An empty label goes back to recognition.
   Future<void> setLabel(String ip, DeviceLabel label) async {
     await _edit(ip, (d) => label.isEmpty ? d.copyWith(clearLabel: true) : d.copyWith(label: label));
     final d = state.devices[ip];
     final fingerprint = d == null ? null : Fingerprint.of(d);
     if (fingerprint == null) return;
+    unawaited(ref.read(sharedRecognitionProvider).vote(fingerprint, label));
     await _store.learn(fingerprint, label);
     if (ref.mounted) ref.invalidate(learnedLabelsProvider);
   }

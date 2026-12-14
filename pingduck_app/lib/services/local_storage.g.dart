@@ -2268,6 +2268,370 @@ class LearnedLabelsCompanion extends UpdateCompanion<LearnedLabel> {
   }
 }
 
+class $CommunityLabelsTable extends CommunityLabels
+    with TableInfo<$CommunityLabelsTable, CommunityLabel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CommunityLabelsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _fingerprintMeta = const VerificationMeta(
+    'fingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> fingerprint = GeneratedColumn<String>(
+    'fingerprint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
+  @override
+  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
+    'brand',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _osMeta = const VerificationMeta('os');
+  @override
+  late final GeneratedColumn<String> os = GeneratedColumn<String>(
+    'os',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    fingerprint,
+    brand,
+    model,
+    os,
+    fetchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'community_labels';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CommunityLabel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('fingerprint')) {
+      context.handle(
+        _fingerprintMeta,
+        fingerprint.isAcceptableOrUnknown(
+          data['fingerprint']!,
+          _fingerprintMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fingerprintMeta);
+    }
+    if (data.containsKey('brand')) {
+      context.handle(
+        _brandMeta,
+        brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
+      );
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    if (data.containsKey('os')) {
+      context.handle(_osMeta, os.isAcceptableOrUnknown(data['os']!, _osMeta));
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {fingerprint};
+  @override
+  CommunityLabel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CommunityLabel(
+      fingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fingerprint'],
+      )!,
+      brand: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}brand'],
+      ),
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      ),
+      os: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}os'],
+      ),
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CommunityLabelsTable createAlias(String alias) {
+    return $CommunityLabelsTable(attachedDatabase, alias);
+  }
+}
+
+class CommunityLabel extends DataClass implements Insertable<CommunityLabel> {
+  final String fingerprint;
+  final String? brand;
+  final String? model;
+  final String? os;
+  final DateTime fetchedAt;
+  const CommunityLabel({
+    required this.fingerprint,
+    this.brand,
+    this.model,
+    this.os,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['fingerprint'] = Variable<String>(fingerprint);
+    if (!nullToAbsent || brand != null) {
+      map['brand'] = Variable<String>(brand);
+    }
+    if (!nullToAbsent || model != null) {
+      map['model'] = Variable<String>(model);
+    }
+    if (!nullToAbsent || os != null) {
+      map['os'] = Variable<String>(os);
+    }
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  CommunityLabelsCompanion toCompanion(bool nullToAbsent) {
+    return CommunityLabelsCompanion(
+      fingerprint: Value(fingerprint),
+      brand: brand == null && nullToAbsent
+          ? const Value.absent()
+          : Value(brand),
+      model: model == null && nullToAbsent
+          ? const Value.absent()
+          : Value(model),
+      os: os == null && nullToAbsent ? const Value.absent() : Value(os),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory CommunityLabel.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CommunityLabel(
+      fingerprint: serializer.fromJson<String>(json['fingerprint']),
+      brand: serializer.fromJson<String?>(json['brand']),
+      model: serializer.fromJson<String?>(json['model']),
+      os: serializer.fromJson<String?>(json['os']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'fingerprint': serializer.toJson<String>(fingerprint),
+      'brand': serializer.toJson<String?>(brand),
+      'model': serializer.toJson<String?>(model),
+      'os': serializer.toJson<String?>(os),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  CommunityLabel copyWith({
+    String? fingerprint,
+    Value<String?> brand = const Value.absent(),
+    Value<String?> model = const Value.absent(),
+    Value<String?> os = const Value.absent(),
+    DateTime? fetchedAt,
+  }) => CommunityLabel(
+    fingerprint: fingerprint ?? this.fingerprint,
+    brand: brand.present ? brand.value : this.brand,
+    model: model.present ? model.value : this.model,
+    os: os.present ? os.value : this.os,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  CommunityLabel copyWithCompanion(CommunityLabelsCompanion data) {
+    return CommunityLabel(
+      fingerprint: data.fingerprint.present
+          ? data.fingerprint.value
+          : this.fingerprint,
+      brand: data.brand.present ? data.brand.value : this.brand,
+      model: data.model.present ? data.model.value : this.model,
+      os: data.os.present ? data.os.value : this.os,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CommunityLabel(')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('brand: $brand, ')
+          ..write('model: $model, ')
+          ..write('os: $os, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(fingerprint, brand, model, os, fetchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CommunityLabel &&
+          other.fingerprint == this.fingerprint &&
+          other.brand == this.brand &&
+          other.model == this.model &&
+          other.os == this.os &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class CommunityLabelsCompanion extends UpdateCompanion<CommunityLabel> {
+  final Value<String> fingerprint;
+  final Value<String?> brand;
+  final Value<String?> model;
+  final Value<String?> os;
+  final Value<DateTime> fetchedAt;
+  final Value<int> rowid;
+  const CommunityLabelsCompanion({
+    this.fingerprint = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.model = const Value.absent(),
+    this.os = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CommunityLabelsCompanion.insert({
+    required String fingerprint,
+    this.brand = const Value.absent(),
+    this.model = const Value.absent(),
+    this.os = const Value.absent(),
+    required DateTime fetchedAt,
+    this.rowid = const Value.absent(),
+  }) : fingerprint = Value(fingerprint),
+       fetchedAt = Value(fetchedAt);
+  static Insertable<CommunityLabel> custom({
+    Expression<String>? fingerprint,
+    Expression<String>? brand,
+    Expression<String>? model,
+    Expression<String>? os,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (fingerprint != null) 'fingerprint': fingerprint,
+      if (brand != null) 'brand': brand,
+      if (model != null) 'model': model,
+      if (os != null) 'os': os,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CommunityLabelsCompanion copyWith({
+    Value<String>? fingerprint,
+    Value<String?>? brand,
+    Value<String?>? model,
+    Value<String?>? os,
+    Value<DateTime>? fetchedAt,
+    Value<int>? rowid,
+  }) {
+    return CommunityLabelsCompanion(
+      fingerprint: fingerprint ?? this.fingerprint,
+      brand: brand ?? this.brand,
+      model: model ?? this.model,
+      os: os ?? this.os,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (fingerprint.present) {
+      map['fingerprint'] = Variable<String>(fingerprint.value);
+    }
+    if (brand.present) {
+      map['brand'] = Variable<String>(brand.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (os.present) {
+      map['os'] = Variable<String>(os.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CommunityLabelsCompanion(')
+          ..write('fingerprint: $fingerprint, ')
+          ..write('brand: $brand, ')
+          ..write('model: $model, ')
+          ..write('os: $os, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalStore extends GeneratedDatabase {
   _$LocalStore(QueryExecutor e) : super(e);
   $LocalStoreManager get managers => $LocalStoreManager(this);
@@ -2275,6 +2639,9 @@ abstract class _$LocalStore extends GeneratedDatabase {
   late final $DevicesTable devices = $DevicesTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final $LearnedLabelsTable learnedLabels = $LearnedLabelsTable(this);
+  late final $CommunityLabelsTable communityLabels = $CommunityLabelsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2284,6 +2651,7 @@ abstract class _$LocalStore extends GeneratedDatabase {
     devices,
     settings,
     learnedLabels,
+    communityLabels,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3645,6 +4013,219 @@ typedef $$LearnedLabelsTableProcessedTableManager =
       LearnedLabel,
       PrefetchHooks Function()
     >;
+typedef $$CommunityLabelsTableCreateCompanionBuilder =
+    CommunityLabelsCompanion Function({
+      required String fingerprint,
+      Value<String?> brand,
+      Value<String?> model,
+      Value<String?> os,
+      required DateTime fetchedAt,
+      Value<int> rowid,
+    });
+typedef $$CommunityLabelsTableUpdateCompanionBuilder =
+    CommunityLabelsCompanion Function({
+      Value<String> fingerprint,
+      Value<String?> brand,
+      Value<String?> model,
+      Value<String?> os,
+      Value<DateTime> fetchedAt,
+      Value<int> rowid,
+    });
+
+class $$CommunityLabelsTableFilterComposer
+    extends Composer<_$LocalStore, $CommunityLabelsTable> {
+  $$CommunityLabelsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get os => $composableBuilder(
+    column: $table.os,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CommunityLabelsTableOrderingComposer
+    extends Composer<_$LocalStore, $CommunityLabelsTable> {
+  $$CommunityLabelsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get os => $composableBuilder(
+    column: $table.os,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CommunityLabelsTableAnnotationComposer
+    extends Composer<_$LocalStore, $CommunityLabelsTable> {
+  $$CommunityLabelsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get fingerprint => $composableBuilder(
+    column: $table.fingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get brand =>
+      $composableBuilder(column: $table.brand, builder: (column) => column);
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<String> get os =>
+      $composableBuilder(column: $table.os, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+}
+
+class $$CommunityLabelsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalStore,
+          $CommunityLabelsTable,
+          CommunityLabel,
+          $$CommunityLabelsTableFilterComposer,
+          $$CommunityLabelsTableOrderingComposer,
+          $$CommunityLabelsTableAnnotationComposer,
+          $$CommunityLabelsTableCreateCompanionBuilder,
+          $$CommunityLabelsTableUpdateCompanionBuilder,
+          (
+            CommunityLabel,
+            BaseReferences<_$LocalStore, $CommunityLabelsTable, CommunityLabel>,
+          ),
+          CommunityLabel,
+          PrefetchHooks Function()
+        > {
+  $$CommunityLabelsTableTableManager(
+    _$LocalStore db,
+    $CommunityLabelsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CommunityLabelsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CommunityLabelsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CommunityLabelsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> fingerprint = const Value.absent(),
+                Value<String?> brand = const Value.absent(),
+                Value<String?> model = const Value.absent(),
+                Value<String?> os = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CommunityLabelsCompanion(
+                fingerprint: fingerprint,
+                brand: brand,
+                model: model,
+                os: os,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String fingerprint,
+                Value<String?> brand = const Value.absent(),
+                Value<String?> model = const Value.absent(),
+                Value<String?> os = const Value.absent(),
+                required DateTime fetchedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CommunityLabelsCompanion.insert(
+                fingerprint: fingerprint,
+                brand: brand,
+                model: model,
+                os: os,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CommunityLabelsTable, CommunityLabel>(table),
+                  BaseReferences<
+                    _$LocalStore,
+                    $CommunityLabelsTable,
+                    CommunityLabel
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CommunityLabelsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalStore,
+      $CommunityLabelsTable,
+      CommunityLabel,
+      $$CommunityLabelsTableFilterComposer,
+      $$CommunityLabelsTableOrderingComposer,
+      $$CommunityLabelsTableAnnotationComposer,
+      $$CommunityLabelsTableCreateCompanionBuilder,
+      $$CommunityLabelsTableUpdateCompanionBuilder,
+      (
+        CommunityLabel,
+        BaseReferences<_$LocalStore, $CommunityLabelsTable, CommunityLabel>,
+      ),
+      CommunityLabel,
+      PrefetchHooks Function()
+    >;
 
 class $LocalStoreManager {
   final _$LocalStore _db;
@@ -3657,4 +4238,6 @@ class $LocalStoreManager {
       $$SettingsTableTableManager(_db, _db.settings);
   $$LearnedLabelsTableTableManager get learnedLabels =>
       $$LearnedLabelsTableTableManager(_db, _db.learnedLabels);
+  $$CommunityLabelsTableTableManager get communityLabels =>
+      $$CommunityLabelsTableTableManager(_db, _db.communityLabels);
 }

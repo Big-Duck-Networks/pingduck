@@ -6,6 +6,7 @@ import 'package:pingduck_app/core/theme/pingduck_theme.dart';
 import 'package:pingduck_app/features/agent/application/agent_status.dart';
 import 'package:pingduck_app/features/agent/domain/agent_unit.dart';
 import 'package:pingduck_app/features/auth/account_auth.dart';
+import 'package:pingduck_app/features/recognition/shared_recognition.dart';
 import 'package:pingduck_app/features/scanner/application/scan_controller.dart';
 import 'package:pingduck_app/features/scanner/domain/remote_device.dart';
 import 'package:pingduck_app/features/settings/presentation/settings_screen.dart';
@@ -150,5 +151,24 @@ void main() {
 
     expect(repo.known[('remote-1', 'aa:bb:cc:00:00:05')], isTrue);
     expect(find.text('Current devices marked as known. Only new ones will alert.'), findsOneWidget);
+  });
+
+  testWidgets('device recognition is on by default and can be switched off', (tester) async {
+    await pump(tester);
+    final toggle = find.byKey(const Key('device_recognition_switch'));
+    await tester.scrollUntilVisible(toggle, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(switchOf(tester, 'device_recognition_switch').value, isTrue);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(() => store.setting(deviceRecognitionKey)), '0');
+    expect(switchOf(tester, 'device_recognition_switch').value, isFalse);
+    expect(find.text('Off · Nothing is looked up or shared'), findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(() => store.setting(deviceRecognitionKey)), '1');
+    expect(switchOf(tester, 'device_recognition_switch').value, isTrue);
   });
 }

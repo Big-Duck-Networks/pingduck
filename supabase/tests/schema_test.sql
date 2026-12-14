@@ -389,5 +389,96 @@ select pg_temp.check(current_app_release('windows') ->> 'version' = '1.0.1', 'wi
 reset role;
 
 reset role;
+
+-- ---- Shared recognition -----------------------------------------------------
+insert into auth.users (id, is_anonymous) values
+    ('c0000000-0000-0000-0000-000000000001', false),
+    ('c0000000-0000-0000-0000-000000000002', false),
+    ('c0000000-0000-0000-0000-000000000003', false),
+    ('c0000000-0000-0000-0000-000000000004', false),
+    ('c0000000-0000-0000-0000-0000000000aa', true);
+-- Run as one of the accounts above.
+create function pg_temp.voter(p_n text) returns text language sql as
+$$ select set_config('request.jwt.claim.sub', 'c0000000-0000-0000-0000-0000000000' || p_n, false) $$;
+grant execute on function pg_temp.voter(text) to anon, authenticated;
+
+select pg_temp.check((select relrowsecurity from pg_class where oid = 'public.recognition_votes'::regclass)
+    and not exists (select 1 from pg_policy where polrelid = 'public.recognition_votes'::regclass),
+    'votes have RLS on and no policies');
+
+set role anon;
+set request.jwt.claim.sub = '';
+select pg_temp.expect_error($$select recognize(array['v=x'])$$, 'permission denied');
+select pg_temp.expect_error($$select vote_recognition('v=x', 'a', null, null)$$, 'permission denied');
+reset role;
+
+set role authenticated;
+select pg_temp.voter('aa');
+select pg_temp.expect_error($$select vote_recognition('v=x', 'Lenovo', null, null)$$, 'account_required');
+select pg_temp.check((select count(*) from recognize(array['v=x'])) = 0, 'an anonymous session can look up');
+set request.jwt.claim.sub = '';
+select pg_temp.expect_error($$select vote_recognition('v=x', 'Lenovo', null, null)$$, 'account_required');
+
+select pg_temp.voter('01');
+select pg_temp.expect_error($$select * from recognition_votes$$, 'permission denied');
+select pg_temp.expect_error($$insert into recognition_votes (fingerprint, account_id) values ('v=x', auth.uid())$$, 'permission denied');
+select pg_temp.expect_error($$update recognition_votes set brand = 'x'$$, 'permission denied');
+select pg_temp.expect_error($$delete from recognition_votes$$, 'permission denied');
+select pg_temp.expect_error($$select vote_recognition(null, 'a', null, null)$$, 'invalid fingerprint');
+select pg_temp.expect_error($$select vote_recognition('  ', 'a', null, null)$$, 'invalid fingerprint');
+select pg_temp.expect_error($$select vote_recognition(repeat('f', 1025), 'a', null, null)$$, 'invalid fingerprint');
+select pg_temp.expect_error($$select vote_recognition('v=x', repeat('b', 65), null, null)$$, 'label too long');
+select pg_temp.expect_error($$select vote_recognition('v=x', null, repeat('m', 129), null)$$, 'label too long');
+select pg_temp.expect_error($$select vote_recognition('v=x', null, null, repeat('o', 65))$$, 'label too long');
+
+select vote_recognition('v=x', '  Lenovo ', 'ThinkCentre M70q', '   ');
+reset role;
+select pg_temp.check((select brand = 'Lenovo' and model = 'ThinkCentre M70q' and os is null
+    from recognition_votes where fingerprint = 'v=x'), 'labels are trimmed and blanks are null');
+set role authenticated;
+select vote_recognition('v=x', 'Dell', null, null);
+reset role;
+select pg_temp.check((select count(*) = 1 and bool_and(brand = 'Dell' and model is null)
+    from recognition_votes where fingerprint = 'v=x'), 'a second vote replaces the first');
+set role authenticated;
+select vote_recognition('v=x', null, '', '  ');
+reset role;
+select pg_temp.check(not exists (select 1 from recognition_votes where fingerprint = 'v=x'), 'an empty label takes the vote back');
+
+-- Tallies: 3 accounts and 2/3 of them, per field.
+set role authenticated;
+select pg_temp.voter('01');
+select vote_recognition('v=pc', 'Lenovo', 'M70q', 'Windows 11');
+select pg_temp.voter('02');
+select vote_recognition('v=pc', 'lenovo', 'M70q', null);
+select pg_temp.check((select count(*) from recognize(array['v=pc'])) = 0, 'two accounts are not enough');
+select pg_temp.voter('03');
+select vote_recognition('v=pc', 'Lenovo', 'M90q', null);
+select pg_temp.check((select brand = 'Lenovo' and model = 'M70q' and os is null from recognize(array['v=pc', 'v=none'])),
+    'brand (ignoring case) and model (2 of 3) win; os has too few voters');
+select pg_temp.voter('04');
+select vote_recognition('v=pc', 'Dell', 'M90q', 'Windows 11');
+select pg_temp.check((select brand = 'Lenovo' and model is null and os is null from recognize(array['v=pc'])),
+    '3 of 4 wins, a 2 to 2 split does not');
+select pg_temp.voter('02');
+select vote_recognition('v=pc', 'lenovo', 'M70q', 'Windows 11');
+select pg_temp.check((select os = 'Windows 11' from recognize(array['v=pc'])), 'os wins once 3 accounts voted on it');
+select pg_temp.voter('aa');
+select pg_temp.check((select brand = 'Lenovo' from recognize(array['v=pc'])), 'anonymous sessions get the answers');
+
+select pg_temp.check((select count(*) from recognize(array_fill('v=pc'::text, array[256]))) = 1, '256 fingerprints are accepted');
+select pg_temp.expect_error($$select * from recognize(array_fill('v=pc'::text, array[257]))$$, 'at most 256');
+select pg_temp.check((select count(*) from recognize(null)) = 0
+    and (select count(*) from recognize(array[]::text[])) = 0, 'an empty batch is an empty answer');
+reset role;
+
+-- Deleting an account takes its votes, which can undo an answer.
+delete from auth.users where id in ('c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002');
+select pg_temp.check((select count(*) from recognition_votes where fingerprint = 'v=pc') = 2, 'account deletion cascades to votes');
+set role authenticated;
+select pg_temp.voter('03');
+select pg_temp.check((select count(*) from recognize(array['v=pc'])) = 0, 'and they no longer count');
+reset role;
+
 rollback;
 select 'ALL SCHEMA TESTS PASSED' as result;

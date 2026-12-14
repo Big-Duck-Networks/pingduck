@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/pingduck_colors.dart';
 import '../../../core/theme/pingduck_theme.dart';
 import '../../recognition/recognition.dart';
+import '../../recognition/shared_recognition.dart';
 import '../../scanner/application/scan_controller.dart';
 import '../../scanner/domain/discovered_device.dart';
 
@@ -44,9 +45,19 @@ Future<void> editDeviceLabel(BuildContext context, WidgetRef ref, DiscoveredDevi
                 onSubmitted: (_) => Navigator.pop(context, typed()),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Stays on this phone. Devices that look the same get your answer as a likely guess.',
-                style: PdText.bodySm.copyWith(color: PingDuckColors.inkSecondary),
+              Consumer(
+                builder: (context, ref, _) {
+                  final shared = (ref.watch(deviceRecognitionProvider).value ?? true) &&
+                      ref.read(sharedRecognitionProvider).signedIn;
+                  return Text(
+                    shared
+                        ? 'Devices that look the same get your answer as a likely guess. It is also shared, without '
+                            'MAC, IP or names, to help other PingDuck users. Turn this off in Settings, Device '
+                            'recognition.'
+                        : 'Stays on this phone. Devices that look the same get your answer as a likely guess.',
+                    style: PdText.bodySm.copyWith(color: PingDuckColors.inkSecondary),
+                  );
+                },
               ),
             ],
           ),
