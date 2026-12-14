@@ -9,19 +9,19 @@ class AppVersion {
   AppVersion._();
 
   /// Semantic version string (e.g. "1.0.0").
-  static const String versionName = '1.0.0';
+  static const String versionName = '1.1.0';
 
-  /// Monotonically increasing build number (e.g. 14).
-  static const int buildNumber = 14;
+  /// Monotonically increasing build number (e.g. 269).
+  static const int buildNumber = 269;
 
-  /// Combined Flutter version identifier (e.g. "1.0.0+14").
-  static const String fullVersion = '1.0.0+14';
+  /// Combined Flutter version identifier (e.g. "1.1.0+269").
+  static const String fullVersion = '1.1.0+269';
 
   /// Git commit short hash at build time.
-  static const String gitCommit = 'eef2ab5';
+  static const String gitCommit = '7c9a930';
 
   /// Build generation date (UTC, YYYY-MM-DD).
-  static const String buildDate = '2026-10-13';
+  static const String buildDate = '2026-12-14';
 
   /// Returns user-facing formatted version string.
   static String get display => 'v$versionName ($buildNumber)${AppFlavor.current.isDev ? ' [dev]' : ''}';
