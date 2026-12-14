@@ -9,16 +9,16 @@ class AppVersion {
   AppVersion._();
 
   /// Semantic version string (e.g. "1.0.0").
-  static const String versionName = '1.1.0';
+  static const String versionName = '1.0.0';
 
-  /// Monotonically increasing build number (e.g. 269).
-  static const int buildNumber = 269;
+  /// Monotonically increasing build number (e.g. 271).
+  static const int buildNumber = 271;
 
-  /// Combined Flutter version identifier (e.g. "1.1.0+269").
-  static const String fullVersion = '1.1.0+269';
+  /// Combined Flutter version identifier (e.g. "1.0.0+271").
+  static const String fullVersion = '1.0.0+271';
 
   /// Git commit short hash at build time.
-  static const String gitCommit = '7c9a930';
+  static const String gitCommit = '996db93';
 
   /// Build generation date (UTC, YYYY-MM-DD).
   static const String buildDate = '2026-12-14';
