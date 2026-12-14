@@ -82,3 +82,13 @@ create table recognition_votes (
   labels the user typed. (Proposed: only typed labels.)
 - Abuse: one account can't move a label alone (3-account minimum). Rate-limit
   `vote_recognition` per account if spam shows up.
+
+## Turning votes into rules (added 2026-11-15)
+
+Votes feed the rule pack (decision 11 and "vote-to-rule review" in
+`phase-7-recognition-and-security.md`): a weekly report lists strong votes the
+pack doesn't cover, and we hand-write general rules from them. For that a vote
+would also carry the allow-listed signals behind the fingerprint (TXT model
+keys, UPnP manufacturer and model, NetBIOS name shape, service types), never
+MACs, IPs or names people chose. Update the "What is sent" table and the
+privacy policy before that ships.

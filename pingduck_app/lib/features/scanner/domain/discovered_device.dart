@@ -11,9 +11,10 @@ enum DiscoverySource {
   ssdp(1 << 2),
   arp(1 << 3),
   dns(1 << 4),
+  netbios(1 << 5),
 
   /// App-only: reported by the homelab agent through Supabase. The core never
-  /// sets it; bits 5-7 are left free for the core to grow into.
+  /// sets it; bits 6-7 are left free for the core to grow into.
   agent(1 << 8);
 
   const DiscoverySource(this.bit);
@@ -46,6 +47,9 @@ class DiscoveredDevice {
     this.isKnown = false,
     this.ttl,
     this.server,
+    this.netbios,
+    this.txt = const {},
+    this.location,
     this.label,
   });
 
@@ -81,6 +85,17 @@ class DiscoveredDevice {
   /// ping reply and its SSDP SERVER header.
   final int? ttl;
   final String? server;
+
+  /// NetBIOS "NAME/WORKGROUP" (Windows, Samba, macOS answer it).
+  final String? netbios;
+
+  /// Allow-listed mDNS TXT keys (model, OS and firmware hints; the core drops
+  /// everything else), e.g. {md: Google Nest Mini}.
+  final Map<String, String> txt;
+
+  /// The device's UPnP description URL, only when it points at the device
+  /// itself (the core checks).
+  final String? location;
 
   /// What the user says the device is (Node Inspect); never set by scans.
   final DeviceLabel? label;
@@ -136,6 +151,9 @@ class DiscoveredDevice {
         isKnown: isKnown || other.isKnown,
         ttl: other.ttl ?? ttl,
         server: other.server ?? server,
+        netbios: other.netbios ?? netbios,
+        txt: other.txt.isEmpty ? txt : {...txt, ...other.txt},
+        location: other.location ?? location,
         label: label ?? other.label,
       );
 
@@ -178,6 +196,9 @@ class DiscoveredDevice {
         isKnown: isKnown ?? this.isKnown,
         ttl: ttl,
         server: server,
+        netbios: netbios,
+        txt: txt,
+        location: location,
         label: clearLabel ? null : label ?? this.label,
       );
 

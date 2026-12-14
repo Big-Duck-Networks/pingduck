@@ -46,6 +46,7 @@ extern "C" {
 #define PD_SRC_SSDP  (1u << 2)
 #define PD_SRC_ARP   (1u << 3)  /* MAC from libpcap sniffing or OS ARP cache */
 #define PD_SRC_DNS   (1u << 4)  /* hostname from reverse DNS                 */
+#define PD_SRC_NETBIOS (1u << 5) /* NetBIOS node status (name, workgroup, MAC) */
 
 /* ---- Sweep option flags ------------------------------------------------ */
 #define PD_SWEEP_RESOLVE_DNS (1u << 0) /* reverse-DNS each live host          */
@@ -59,6 +60,9 @@ extern "C" {
 #define PD_MODEL_LEN     128
 #define PD_SERVICES_LEN  512
 #define PD_SERVER_LEN    96
+#define PD_NETBIOS_LEN   32
+#define PD_TXT_LEN       384
+#define PD_LOCATION_LEN  160
 
 typedef struct pd_device {
     char     ip[PD_IP_LEN];             /* dotted quad                         */
@@ -72,6 +76,10 @@ typedef struct pd_device {
     /* Appended in 0.2 so earlier offsets stay put. */
     char     server[PD_SERVER_LEN];     /* SSDP SERVER header, e.g. "Linux/4.9 UPnP/1.0", or "" */
     int32_t  ttl;                       /* TTL of the ICMP echo reply, -1 if unknown */
+    /* Appended in 0.3. */
+    char     netbios[PD_NETBIOS_LEN];   /* "NAME/WORKGROUP", "NAME" or "" (NetBIOS node status) */
+    char     txt[PD_TXT_LEN];           /* allow-listed mDNS TXT pairs, "key=value;key=value", or "" */
+    char     location[PD_LOCATION_LEN]; /* UPnP description URL (http, on the device itself) or "" */
 } pd_device;
 
 typedef struct pd_interface {

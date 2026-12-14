@@ -159,6 +159,37 @@ void main() {
     await settleScan(tester);
   });
 
+  testWidgets('the device list shows what each device is, marking guesses', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    final nest = DiscoveredDevice(
+      ip: '10.42.0.30',
+      hostname: 'Kitchen speaker',
+      vendor: 'Google, Inc.',
+      services: const ['_googlecast._tcp'],
+      txt: const {'md': 'Google Nest Mini'},
+      sources: const {DiscoverySource.mdns},
+      firstSeen: DateTime(2026, 11, 15),
+      lastSeen: DateTime(2026, 11, 15),
+    );
+    final phone = DiscoveredDevice(
+      ip: '10.42.0.31',
+      hostname: 'Living room',
+      vendor: 'Private (randomized MAC)',
+      services: const ['_companion-link._tcp'],
+      sources: const {DiscoverySource.mdns},
+      firstSeen: DateTime(2026, 11, 15),
+      lastSeen: DateTime(2026, 11, 15),
+    );
+    await tester.pumpWidget(await app(tester, onboarded: true, cached: [nest, phone]));
+    await settleScan(tester);
+
+    await scrollTo(tester, find.text('Kitchen speaker'));
+    expect(find.text('Google Nest Mini', findRichText: true), findsOneWidget);
+    await scrollTo(tester, find.text('Living room'));
+    expect(find.text('Apple · likely', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('Node Inspect shows what the device is and its OS, marking guesses', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     addTearDown(tester.view.reset);

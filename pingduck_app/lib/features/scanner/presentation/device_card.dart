@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/pingduck_colors.dart';
 import '../../../core/theme/pingduck_theme.dart';
 import '../../../core/widgets/pd_widgets.dart';
+import '../../recognition/recognition.dart';
 import '../domain/device_kind.dart';
 import '../domain/discovered_device.dart';
 
@@ -13,6 +14,7 @@ class DeviceCard extends StatelessWidget {
     super.key,
     required this.device,
     required this.kind,
+    this.recognition,
     this.isSelf = false,
     this.onTap,
     this.onLongPress,
@@ -20,6 +22,9 @@ class DeviceCard extends StatelessWidget {
 
   final DiscoveredDevice device;
   final DeviceKind kind;
+
+  /// What the device is (recognition.dart); shown on the identity line.
+  final Recognition? recognition;
 
   /// The phone or PC running the app.
   final bool isSelf;
@@ -162,16 +167,25 @@ class DeviceCard extends StatelessWidget {
     );
   }
 
-  /// MAC and vendor when known; otherwise the vendor/model alone. Nothing is
-  /// shown for facts the app does not have.
+  /// MAC and what the device is when known; otherwise what it is (or the
+  /// vendor/model) alone. Nothing is shown for facts the app does not have.
+  /// A guess is marked "likely", as in Node Inspect.
   Widget _identityLine(DiscoveredDevice d) {
     final parts = <InlineSpan>[];
+    final what = recognition?.summary;
+    final likely = TextSpan(text: ' · likely', style: PdText.code.copyWith(color: PingDuckColors.inkMuted));
     if (d.mac != null) {
       parts.add(TextSpan(text: 'MAC: ', style: PdText.code.copyWith(color: PingDuckColors.inkMuted)));
       parts.add(TextSpan(text: d.mac!.toUpperCase(), style: PdText.code));
-      if (d.vendor != null && !d.hasPrivateMac) {
+      if (what != null && what.value != d.displayName) {
+        parts.add(TextSpan(text: ' (${what.value})', style: PdText.code.copyWith(color: PingDuckColors.route)));
+        if (what.isGuess) parts.add(likely);
+      } else if (d.vendor != null && !d.hasPrivateMac) {
         parts.add(TextSpan(text: ' (${d.vendorName})', style: PdText.code.copyWith(color: PingDuckColors.route)));
       }
+    } else if (what != null && what.value != d.displayName) {
+      parts.add(TextSpan(text: what.value, style: PdText.code.copyWith(color: PingDuckColors.inkSecondary)));
+      if (what.isGuess) parts.add(likely);
     } else if ((d.vendor != null && d.vendorName != d.displayName) || (d.model != null && d.model != d.displayName)) {
       final what = [
         if (d.vendorName != d.displayName) d.vendorName,
@@ -205,7 +219,7 @@ class DeviceCard extends StatelessWidget {
         DiscoverySource.mdns => PdTone.live,
         DiscoverySource.ssdp => PdTone.pending,
         DiscoverySource.arp => PdTone.live,
-        DiscoverySource.dns => PdTone.neutral,
+        DiscoverySource.dns || DiscoverySource.netbios => PdTone.neutral,
         DiscoverySource.agent => PdTone.ink,
       };
 }

@@ -70,6 +70,11 @@ bool DeviceMerger::add(const pd_device& in, pd_device* out) {
         if (d.rtt_ms < 0 && in.rtt_ms >= 0) d.rtt_ms = in.rtt_ms, changed = true;
         if (d.ttl < 0 && in.ttl >= 0) d.ttl = in.ttl, changed = true;
         changed |= fill(d.server, sizeof(d.server), in.server);
+        changed |= fill(d.netbios, sizeof(d.netbios), in.netbios);
+        changed |= fill(d.location, sizeof(d.location), in.location);
+        std::string txt_before = d.txt;
+        merge_txt(d.txt, sizeof(d.txt), in.txt);
+        changed |= txt_before != d.txt;
         if ((d.sources | in.sources) != d.sources) d.sources |= in.sources, changed = true;
     }
     if (changed && out) *out = d;

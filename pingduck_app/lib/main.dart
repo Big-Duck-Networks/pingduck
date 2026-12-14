@@ -13,6 +13,7 @@ import 'core/theme/theme_mode_provider.dart';
 import 'features/agent/application/agent_status.dart';
 import 'features/auth/account_auth.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/recognition/rule_pack.dart';
 import 'features/scanner/application/scan_controller.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/shell/app_shell.dart';
@@ -28,6 +29,7 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   _registerFontLicenses();
   await initDesktop(args);
+  await _loadRules();
 
   // Cached devices load before the first frame so the radar is never empty
   // on launch; the scan then lights them up.
@@ -194,5 +196,15 @@ class _PingDuckAppState extends ConsumerState<PingDuckApp> with WidgetsBindingOb
               ref.read(scanControllerProvider.notifier).scan(automatic: true);
             }),
     );
+  }
+}
+
+/// The bundled recognition rules (assets/recognition/rules.json). Without
+/// them devices still show, with vendor names from the OUI registry only.
+Future<void> _loadRules() async {
+  try {
+    RulePack.active = RulePack.parse(await rootBundle.loadString(RulePack.bundledAsset));
+  } on Object catch (e) {
+    debugPrint('recognition rules not loaded: $e');
   }
 }

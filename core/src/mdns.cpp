@@ -71,7 +71,16 @@ struct Record {
     std::string friendly;    // TXT fn= (Chromecast / Nest user-assigned name)
     std::string model, vendor;
     std::set<std::string> services;
+    std::map<std::string, std::string> txt;  // allow-listed keys only
 };
+
+// TXT keys worth keeping as recognition hints: models, makers, OS and firmware
+// versions, HomeKit category. Never identifiers, keys or user-chosen names.
+bool keep_txt(const std::string& k) {
+    static const std::set<std::string> keys = {"md", "model", "am", "ty", "usb_MFG", "usb_MDL", "product", "rpMd",
+                                               "rpVr", "osxvers", "srcvers", "os", "ver", "fv", "vs", "mf", "ci"};
+    return keys.count(k) != 0;
+}
 
 // Picks the address for `host`, preferring the announcer's own IP, and
 // anything over link-local (printers often announce a 169.254.x too).
@@ -106,6 +115,7 @@ std::map<std::string, Record> build(const Collector& c) {
                 rec.vendor = v;
             else if (k == "fn" && rec.friendly.empty())
                 rec.friendly = v;
+            if (keep_txt(k)) rec.txt.emplace(k, v.substr(0, 64));
         }
     }
     for (auto& [host, ips] : c.host_ips) {
@@ -235,6 +245,7 @@ std::vector<pd_device> Collector::devices() const {
         copy_str(d.model, sizeof(d.model), rec.model);
         copy_str(d.vendor, sizeof(d.vendor), rec.vendor);
         for (auto& s : rec.services) append_csv(d.services, sizeof(d.services), s);
+        for (auto& [k, v] : rec.txt) append_txt(d.txt, sizeof(d.txt), k, v);
         out.push_back(d);
     }
     return out;

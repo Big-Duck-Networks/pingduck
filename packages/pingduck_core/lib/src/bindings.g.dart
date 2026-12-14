@@ -509,6 +509,18 @@ final class pd_device extends ffi.Struct {
   /// TTL of the ICMP echo reply, -1 if unknown
   @ffi.Int32()
   external int ttl;
+
+  /// "NAME/WORKGROUP", "NAME" or "" (NetBIOS node status)
+  @ffi.Array.multi([32])
+  external ffi.Array<ffi.Char> netbios;
+
+  /// allow-listed mDNS TXT pairs, "key=value;key=value", or ""
+  @ffi.Array.multi([384])
+  external ffi.Array<ffi.Char> txt;
+
+  /// UPnP description URL (http, on the device itself) or ""
+  @ffi.Array.multi([160])
+  external ffi.Array<ffi.Char> location;
 }
 
 final class pd_interface extends ffi.Struct {
@@ -586,6 +598,8 @@ const int PD_SRC_ARP = 8;
 
 const int PD_SRC_DNS = 16;
 
+const int PD_SRC_NETBIOS = 32;
+
 const int PD_SWEEP_RESOLVE_DNS = 1;
 
 const int PD_SWEEP_ARP_CACHE = 2;
@@ -605,6 +619,12 @@ const int PD_MODEL_LEN = 128;
 const int PD_SERVICES_LEN = 512;
 
 const int PD_SERVER_LEN = 96;
+
+const int PD_NETBIOS_LEN = 32;
+
+const int PD_TXT_LEN = 384;
+
+const int PD_LOCATION_LEN = 160;
 
 const int PD_SCAN_ICMP = 1;
 

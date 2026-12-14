@@ -155,4 +155,36 @@ void main() {
     expect((await reopened.devicesOf(n)).single.label, const DeviceLabel(brand: 'Synology'));
     expect(await reopened.learned(), {'v=synology': const DeviceLabel(model: 'DS920+')});
   });
+
+  test('a v6 cache gains the core 0.3 signals, and they round-trip', () async {
+    final dir = await Directory.systemTemp.createTemp('pingduck_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/pingduck.sqlite');
+
+    final v6 = LocalStore(NativeDatabase(file));
+    final n = await v6.networkFor(key: 'k', cidr: '10.42.0.0/24');
+    await v6.saveDevices(n, [const DiscoveredDevice(ip: '10.42.0.5', hostname: 'nas')]);
+    for (final c in ['netbios', 'txt', 'location']) {
+      await v6.customStatement('ALTER TABLE devices DROP COLUMN $c');
+    }
+    await v6.customStatement('PRAGMA user_version = 6');
+    await v6.close();
+
+    final reopened = LocalStore(NativeDatabase(file));
+    addTearDown(reopened.close);
+    expect((await reopened.devicesOf(n)).single.txt, isEmpty);
+    await reopened.saveDevices(n, [
+      const DiscoveredDevice(
+        ip: '10.42.0.5',
+        hostname: 'nas',
+        netbios: 'NAS/WORKGROUP',
+        txt: {'model': 'DS920+', 'os': 'DSM 7'},
+        location: 'http://10.42.0.5:5000/description.xml',
+      ),
+    ]);
+    final d = (await reopened.devicesOf(n)).single;
+    expect(d.netbios, 'NAS/WORKGROUP');
+    expect(d.txt, {'model': 'DS920+', 'os': 'DSM 7'});
+    expect(d.location, 'http://10.42.0.5:5000/description.xml');
+  });
 }

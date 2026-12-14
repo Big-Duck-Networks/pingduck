@@ -5,6 +5,7 @@
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     pd::dns::find_ptr_answer(data, size, "5.0.42.10.in-addr.arpa");
     pd::dns::parse_nbstat(data, size);
+    pd::dns::parse_node_status(data, size);
 
     // Walk every name in the buffer the way the record loops do.
     pd::dns::Reader r{data, size};

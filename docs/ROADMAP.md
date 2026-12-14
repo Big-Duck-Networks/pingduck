@@ -178,6 +178,8 @@ the desktop tools (`tracert`/`traceroute`, `nslookup`, a reference speed test) t
 
 **Goal:** close Fing's biggest advantage, which is naming what each device is (make, model, OS), and flag risky setups.
 
+Plan: `.claude/plans/phase-7-recognition-and-security.md` (2026-11-15): six milestones, from core signals to the exit test.
+
 | | Item | Size | Notes |
 | --- | --- | --- | --- |
 | 🟡 | Fingerprint rules | L | First slice merged (#55–#57): brand, model, family and OS from the OUI, mDNS, UPnP model fields, the SSDP server string, the ping TTL and hostname patterns, with a LIKELY tag on guesses. The rules are Dart data (`recognition_rules.dart`), not a downloadable asset yet. Still to add: NetBIOS names, open ports and mDNS TXT records. Windows PCs can't be told apart by model from the phone (WS-Discovery only says "Microsoft Publication Service"). |

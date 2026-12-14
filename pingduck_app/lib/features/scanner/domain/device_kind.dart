@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../recognition/rule_pack.dart';
 import 'discovered_device.dart';
 
 /// What a device probably is, inferred from what it advertises. Only real
 /// signals are used (mDNS service types, UPnP device types, vendor, model,
-/// hostname); when nothing matches the device stays [unknown].
+/// hostname); when nothing matches the device stays [unknown]. Rule-pack
+/// rules that set a kind (rule_pack.dart) come first; the checks below are
+/// the fallback.
 enum DeviceKind {
   gateway('Gateway', Icons.router_outlined),
   network('Network', Icons.hub_outlined),
@@ -34,6 +37,10 @@ enum DeviceKind {
 
   static DeviceKind of(DiscoveredDevice d, {String? gatewayIp}) {
     if (gatewayIp != null && d.ip == gatewayIp) return gateway;
+    for (final m in RulePack.active.match(d)) {
+      final k = m.set['kind'];
+      if (k != null) return DeviceKind.values.byName(k);
+    }
     final services = d.services.map((s) => s.toLowerCase()).toSet();
     final text = [d.hostname, d.model, d.vendor].whereType<String>().join(' ').toLowerCase();
     bool svc(String s) => services.any((x) => x.contains(s));

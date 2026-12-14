@@ -1,4 +1,4 @@
-import 'recognition_rules.dart';
+import 'rule_pack.dart';
 
 /// The name people know a MAC vendor by. The IEEE registry lists the
 /// company that registered the address block, often a factory or a legal
@@ -14,10 +14,10 @@ abstract final class VendorName {
   }
 
   /// The product brand, when the vendor is a known brand or makes for one.
-  static String? brand(String vendor) => _match(brandRules, vendor);
+  static String? brand(String vendor) => RulePack.active.brandOf(vendor.toLowerCase());
 
   /// The maker, when the vendor builds network modules rather than products.
-  static String? module(String vendor) => _match(moduleMakers, vendor);
+  static String? module(String vendor) => RulePack.active.moduleOf(vendor.toLowerCase());
 
   /// Registry names without the legal suffix: "Proxmox Server Solutions GmbH"
   /// → "Proxmox Server Solutions".
@@ -28,13 +28,5 @@ abstract final class VendorName {
             caseSensitive: false),
         '');
     return v.trim().replaceAll(RegExp(r'[,.]$'), '');
-  }
-
-  static String? _match(List<BrandRule> rules, String vendor) {
-    final v = vendor.toLowerCase();
-    for (final r in rules) {
-      if (RegExp(r.pattern).hasMatch(v)) return r.name;
-    }
-    return null;
   }
 }
