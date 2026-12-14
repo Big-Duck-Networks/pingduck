@@ -11,6 +11,7 @@ import '../../../services/billing.dart';
 import '../../../services/scan_quota.dart';
 import '../../device_details/application/diagnostics_controller.dart';
 import '../../recognition/learned_labels.dart';
+import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
 import '../../shell/app_shell.dart';
 import '../../subscription/presentation/paywall_screen.dart';
@@ -84,6 +85,7 @@ class OverviewScreen extends ConsumerWidget {
     // and misleading, so the page shows only the offline state.
     if (!ref.watch(lanConnectedProvider).isOnLan) return const _NotConnected();
     final scan = ref.watch(scanControllerProvider);
+    ref.watch(rulePackProvider); // names and kinds come from the rules
     final taught = ref.watch(learnedLabelsProvider).value;
     final community = ref.watch(communityLabelsProvider).value;
     final sort = ref.watch(ledgerSortProvider);

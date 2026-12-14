@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../recognition/rule_pack.dart';
 import 'discovered_device.dart';
 
@@ -8,22 +6,24 @@ import 'discovered_device.dart';
 /// hostname); when nothing matches the device stays [unknown]. Rule-pack
 /// rules that set a kind (rule_pack.dart) come first; the checks below are
 /// the fallback.
+///
+/// Pure Dart, so tool/sign_rules.dart can parse rule packs; the icons are in
+/// device_kind_icon.dart.
 enum DeviceKind {
-  gateway('Gateway', Icons.router_outlined),
-  network('Network', Icons.hub_outlined),
-  nas('NAS', Icons.dns_outlined),
-  workstation('Workstation', Icons.laptop_outlined),
-  mobile('Mobile', Icons.smartphone_outlined),
-  media('Media', Icons.tv_outlined),
-  speaker('Speaker', Icons.speaker_outlined),
-  printer('Printer', Icons.print_outlined),
-  iot('IoT', Icons.lightbulb_outline),
-  virtual('VM', Icons.memory_outlined),
-  unknown('Device', Icons.devices_other_outlined);
+  gateway('Gateway'),
+  network('Network'),
+  nas('NAS'),
+  workstation('Workstation'),
+  mobile('Mobile'),
+  media('Media'),
+  speaker('Speaker'),
+  printer('Printer'),
+  iot('IoT'),
+  virtual('VM'),
+  unknown('Device');
 
-  const DeviceKind(this.label, this.icon);
+  const DeviceKind(this.label);
   final String label;
-  final IconData icon;
 
   /// Filter groups used by the topology view.
   String get group => switch (this) {

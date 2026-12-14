@@ -14,6 +14,7 @@ import 'features/agent/application/agent_status.dart';
 import 'features/auth/account_auth.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/recognition/rule_pack.dart';
+import 'features/recognition/rule_pack_updater.dart';
 import 'features/scanner/application/scan_controller.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/shell/app_shell.dart';
@@ -30,6 +31,8 @@ Future<void> main(List<String> args) async {
   _registerFontLicenses();
   await initDesktop(args);
   await _loadRules();
+  // A newer pack downloaded on an earlier run replaces the bundled one.
+  await RulePackUpdater().loadCached();
 
   // Cached devices load before the first frame so the radar is never empty
   // on launch; the scan then lights them up.

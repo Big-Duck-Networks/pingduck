@@ -5,6 +5,7 @@ import '../../../core/theme/pingduck_theme.dart';
 import '../../../core/widgets/pd_widgets.dart';
 import '../../recognition/recognition.dart';
 import '../domain/device_kind.dart';
+import '../domain/device_kind_icon.dart';
 import '../domain/discovered_device.dart';
 
 /// A device list row: status rule on the leading edge, identity, latency

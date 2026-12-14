@@ -11,10 +11,12 @@ import '../../../core/widgets/pd_widgets.dart';
 import '../../../services/supabase_sync.dart';
 import '../../scanner/application/scan_controller.dart';
 import '../../scanner/domain/device_kind.dart';
+import '../../scanner/domain/device_kind_icon.dart';
 import '../../scanner/domain/discovered_device.dart';
 import '../../recognition/fingerprint.dart';
 import '../../recognition/learned_labels.dart';
 import '../../recognition/recognition.dart';
+import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
 import '../../scanner/presentation/overview_screen.dart' show renameDevice;
 import '../../tools/presentation/tools_screen.dart';
@@ -30,6 +32,7 @@ class NodeInspectTool extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scan = ref.watch(scanControllerProvider);
+    ref.watch(rulePackProvider); // names and kinds come from the rules
     final ip = ref.watch(selectedDeviceProvider);
     final device = ip == null ? null : scan.devices[ip];
     if (device == null) return _Picker(scan: scan);
