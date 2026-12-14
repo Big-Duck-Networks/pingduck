@@ -14,7 +14,7 @@ import 'rule_pack.dart';
 /// Ed25519 public key (base64, 32 bytes) that published rule packs are signed
 /// for. `dart run tool/sign_rules.dart --keygen` prints a pair. While empty,
 /// the app never downloads or loads a remote pack.
-const rulePackPublicKey = '';
+const rulePackPublicKey = 'iYNr5H84yNgI9kUYa1ryZK3AuBpG6XgFAETW/hUmfaw=';
 
 /// One GET: the status, the body (empty unless 200) and the ETag header.
 typedef RulePackResponse = ({int status, List<int> body, String? etag});
