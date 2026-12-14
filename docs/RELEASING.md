@@ -82,6 +82,15 @@ That release is the whole delivery. Nothing else needs changing:
 
 If Azure Artifact Signing secrets are configured, `PingDuck.exe`, `pingduck-agent.exe`, and `PingDuckSetup.exe` are digitally signed, avoiding Windows SmartScreen warnings. Otherwise, an unsigned release is produced.
 
+### Recognition rules (no app release needed)
+
+Installed apps download newer device recognition rules from the public `recognition` Storage bucket, at most once a day after a scan, and only if they're signed with our key.
+
+1. Edit `pingduck_app/assets/recognition/rules.json` and raise its `version`. Merge.
+2. Run **publish rules** and approve it (`production-database` environment). It runs the recognition tests, checks the version is higher than the live one, signs the pack and uploads `rules/v<schema>/latest.json` and `latest.json.sig`.
+
+To roll back a bad pack, publish the old rules with a higher `version`. A breaking pack format gets a new `schema`, so it lands in `v2/` and older apps keep reading `v1/`. Signing and checks: `pingduck_app/tool/sign_rules.dart` and `lib/features/recognition/rule_pack_updater.dart`.
+
 ## Rollback
 
 | Component | How |
@@ -106,6 +115,8 @@ If Azure Artifact Signing secrets are configured, `PingDuck.exe`, `pingduck-agen
 | Play App Signing | Play Console › App integrity | Should be on (the default for new apps), so Google holds the app signing key and ours is only the upload key. Not confirmed here; check once |
 | Supabase | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` on both the `database-check` (no reviewer, dry runs only) and `production-database` (your approval) environments | Set (2026-10-12) |
 | Migration history | `supabase migration repair` so production's history matches `supabase/migrations` | Done; Deploy database refuses to run if the first migration shows as pending |
+| Recognition rules key | `dart run tool/sign_rules.dart --keygen` in `pingduck_app`. The private half is `RECOGNITION_SIGNING_KEY` on the `production-database` environment; the public half is `rulePackPublicKey` in `rule_pack_updater.dart` | Pending |
+| Recognition rules upload | `SUPABASE_SERVICE_ROLE_KEY` on the `production-database` environment, next to `SUPABASE_PROJECT_REF`. The `recognition` bucket comes from a migration | Pending |
 | GHCR package | GitHub org › Packages › `pingduck-agent` | Private until launch, then make it public |
 | Windows release token | Repo secret `RELEASE_RECORD_TOKEN`, and its SHA-256 in `private.release_keys` (see `supabase/migrations/20261114130000_app_releases.sql`). It can only record releases. | Pending |
 | Windows code signing | Azure Artifact Signing (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_SIGNING_ACCOUNT_NAME`, `AZURE_CERTIFICATE_PROFILE_NAME`, `AZURE_SIGNING_ENDPOINT`) | Workflows wired; Azure account setup pending |
@@ -114,6 +125,7 @@ If Azure Artifact Signing secrets are configured, `PingDuck.exe`, `pingduck-agen
 
 - **Android upload key:** if it leaks or is lost, ask Google for an upload key reset in Play Console (App integrity). Then generate a new key, set the four `ANDROID_*` secrets again, and add the new SHA-1 to the Firebase key's restrictions.
 - **Supabase access token:** create a new token in the dashboard (Account › Access tokens), set it on both environments, then revoke the old one.
+- **Recognition rules key:** generate a new pair, change `rulePackPublicKey`, release the app, then set `RECOGNITION_SIGNING_KEY` and publish. Apps with the old key ignore packs signed with the new one and keep what they have.
 - **Supabase database password:** reset it in project settings › Database, then set `SUPABASE_DB_PASSWORD` on both environments.
 
 ## Actions minutes

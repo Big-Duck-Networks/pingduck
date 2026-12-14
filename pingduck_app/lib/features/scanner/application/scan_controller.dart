@@ -12,6 +12,7 @@ import '../../../services/scan_quota.dart';
 import '../../auth/session.dart';
 import '../../recognition/fingerprint.dart';
 import '../../recognition/learned_labels.dart';
+import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
 import '../domain/device_kind.dart';
 import '../domain/discovered_device.dart';
@@ -247,7 +248,11 @@ class ScanController extends Notifier<ScanState> {
         lastScanAt: now,
       );
       await _persist(networkId, now, lan.ssid);
-      if (ref.mounted) lookupShared();
+      if (ref.mounted) {
+        lookupShared();
+        // Never on a cold start: only once a scan has finished.
+        unawaited(ref.read(rulePackUpdaterProvider).maybeUpdate());
+      }
       unawaited(analytics.capture('scan finished', {
         'automatic': automatic,
         'cancelled': summary.cancelled,

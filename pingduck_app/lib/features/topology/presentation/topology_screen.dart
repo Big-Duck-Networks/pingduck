@@ -8,9 +8,11 @@ import '../../../core/theme/pingduck_theme.dart';
 import '../../../core/widgets/pd_widgets.dart';
 import '../../device_details/application/diagnostics_controller.dart';
 import '../../recognition/learned_labels.dart';
+import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
 import '../../scanner/application/scan_controller.dart';
 import '../../scanner/domain/device_kind.dart';
+import '../../scanner/domain/device_kind_icon.dart';
 import '../../scanner/domain/discovered_device.dart';
 import '../../scanner/presentation/overview_screen.dart' show inspect;
 import '../../scanner/presentation/radar_scope.dart' show RadarGeometry;
@@ -39,6 +41,7 @@ class TopologyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scan = ref.watch(scanControllerProvider);
+    ref.watch(rulePackProvider); // names and kinds come from the rules
     final taught = ref.watch(learnedLabelsProvider).value;
     final community = ref.watch(communityLabelsProvider).value;
     final group = ref.watch(_groupProvider);

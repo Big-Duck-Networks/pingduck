@@ -51,3 +51,6 @@ app.*.map.json
 .env.*
 !.env.example
 
+
+# Signatures written by tool/sign_rules.dart
+/assets/recognition/*.sig

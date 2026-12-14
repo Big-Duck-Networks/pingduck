@@ -480,5 +480,27 @@ select pg_temp.voter('03');
 select pg_temp.check((select count(*) from recognize(array['v=pc'])) = 0, 'and they no longer count');
 reset role;
 
+-- ---- Recognition rule packs: anyone reads, only the service role writes -----
+select pg_temp.check((select public and file_size_limit = 524288 from storage.buckets where id = 'recognition'),
+    'the recognition bucket is public and capped at 512 KB');
+insert into storage.buckets (id, name) values ('schema-test-private', 'schema-test-private');
+insert into storage.objects (bucket_id, name) values ('schema-test-private', 'secret');
+set role service_role;
+insert into storage.objects (bucket_id, name) values ('recognition', 'schema-test.json');
+reset role;
+set role anon;
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'recognition' and name = 'schema-test.json') = 1,
+    'anyone can read a rule pack');
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'schema-test-private') = 0,
+    'and nothing from another bucket');
+select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) values ('recognition', 'fake.json')$$, 'row-level security');
+update storage.objects set name = 'changed.json' where bucket_id = 'recognition';
+set role authenticated;
+select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) values ('recognition', 'fake.json')$$, 'row-level security');
+update storage.objects set name = 'changed.json' where bucket_id = 'recognition';
+reset role;
+select pg_temp.check((select count(*) from storage.objects where bucket_id = 'recognition' and name = 'schema-test.json') = 1,
+    'clients cannot change a rule pack');
+
 rollback;
 select 'ALL SCHEMA TESTS PASSED' as result;

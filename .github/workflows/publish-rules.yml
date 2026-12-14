@@ -1,0 +1,113 @@
+name: publish rules
+
+# Publishes pingduck_app/assets/recognition/rules.json as the live recognition
+# rule pack (Run workflow button, main only): signed, to the public
+# `recognition` Storage bucket, where installed apps pick it up within a day.
+# The version in the pack must be higher than the live one; to roll back a bad
+# pack, raise the version on the old rules and publish again.
+# The production-database environment holds SUPABASE_PROJECT_REF,
+# SUPABASE_SERVICE_ROLE_KEY and RECOGNITION_SIGNING_KEY, and asks for a
+# reviewer's approval before the job starts (docs/RELEASING.md).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-rules
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish recognition rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production-database
+    defaults:
+      run:
+        shell: bash
+        working-directory: pingduck_app
+    env:
+      SUPABASE_URL: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
+      PACK: assets/recognition/rules.json
+    steps:
+      - name: Refuse other branches
+        if: github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo "::error::Rule packs are published from main only"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/rule_pack_test.dart test/recognition_test.dart
+
+      - name: Check the version is newer than the live pack
+        env:
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SERVICE_KEY" ] || [ "$SUPABASE_URL" = "https://.supabase.co" ]; then
+            echo "::error::SUPABASE_PROJECT_REF and SUPABASE_SERVICE_ROLE_KEY must be set on the production-database environment"
+            exit 1
+          fi
+          schema=$(jq -er .schema "$PACK")
+          version=$(jq -er .version "$PACK")
+          echo "SCHEMA=$schema" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # The authenticated endpoint, so the CDN can't answer with an older copy.
+          code=$(curl -sS -o "$RUNNER_TEMP/live.json" -w '%{http_code}' \
+            -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" \
+            "$SUPABASE_URL/storage/v1/object/recognition/rules/v$schema/latest.json")
+          if [ "$code" = 200 ]; then
+            live=$(jq -er .version "$RUNNER_TEMP/live.json")
+            if [ "$version" -le "$live" ]; then
+              echo "::error::version $version is not higher than the live version $live; raise it in $PACK"
+              exit 1
+            fi
+            echo "Live version $live, publishing $version."
+          # Storage answers 400 or 404 with "not_found" for a missing object.
+          elif { [ "$code" = 400 ] || [ "$code" = 404 ]; } &&
+              jq -e '.error == "not_found" or (.statusCode | tostring) == "404"' "$RUNNER_TEMP/live.json" > /dev/null; then
+            echo "No live pack for schema $schema yet, publishing $version."
+          else
+            echo "::error::could not read the live pack (HTTP $code)"
+            exit 1
+          fi
+
+      - name: Sign
+        env:
+          RECOGNITION_SIGNING_KEY: ${{ secrets.RECOGNITION_SIGNING_KEY }}
+        run: |
+          set -o pipefail
+          dart run tool/sign_rules.dart --sign "$PACK" | tee "$RUNNER_TEMP/sign.log"
+          # Apps silently ignore a pack signed with any other key.
+          key=$(sed -n 's/^Public key: //p' "$RUNNER_TEMP/sign.log")
+          if [ -z "$key" ] || ! grep -qF "'$key'" lib/features/recognition/rule_pack_updater.dart; then
+            echo "::error::RECOGNITION_SIGNING_KEY does not match rulePackPublicKey in the app"
+            exit 1
+          fi
+
+      # The signature first: if the second upload fails, the live pack keeps
+      # its old version and the workflow can simply run again. Apps refuse the
+      # mismatched pair in the meantime.
+      - name: Upload
+        env:
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          upload() {
+            curl -sS --fail-with-body -X POST \
+              -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" \
+              -H "x-upsert: true" -H "cache-control: max-age=300" -H "content-type: $3" \
+              --data-binary "@$1" \
+              "$SUPABASE_URL/storage/v1/object/recognition/rules/v$SCHEMA/$2"
+            echo
+          }
+          upload "$PACK.sig" latest.json.sig text/plain
+          upload "$PACK" latest.json application/json
+          echo "Published recognition rules version $VERSION (schema $SCHEMA)." >> "$GITHUB_STEP_SUMMARY"

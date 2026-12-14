@@ -4,17 +4,26 @@ import 'package:pingduck_app/core/ffi/scanner_bridge.dart';
 import 'package:pingduck_app/core/network/network_context.dart';
 import 'package:pingduck_app/features/recognition/fingerprint.dart';
 import 'package:pingduck_app/features/recognition/learned_labels.dart';
+import 'package:pingduck_app/features/recognition/rule_pack_updater.dart';
 import 'package:pingduck_app/features/scanner/application/scan_controller.dart';
 import 'package:pingduck_app/features/scanner/domain/device_label.dart';
 import 'package:pingduck_app/services/local_storage.dart';
 
 import 'fakes.dart';
 
+class FakeUpdater extends RulePackUpdater {
+  int checks = 0;
+
+  @override
+  Future<void> maybeUpdate() async => checks++;
+}
+
 void main() {
   late FakeBridge bridge;
   late FakeLock lock;
   late FakeQuota quota;
   late LocalStore store;
+  late FakeUpdater updater;
   late ProviderContainer container;
 
   ProviderContainer make({ScanState restored = const ScanState()}) => ProviderContainer(overrides: [
@@ -23,6 +32,7 @@ void main() {
         scanQuotaProvider.overrideWithValue(quota),
         localStoreProvider.overrideWithValue(store),
         restoredScanProvider.overrideWithValue(restored),
+        rulePackUpdaterProvider.overrideWithValue(updater),
       ]);
 
   setUp(() {
@@ -30,6 +40,7 @@ void main() {
     lock = FakeLock();
     quota = FakeQuota();
     store = memoryStore();
+    updater = FakeUpdater();
     container = make();
   });
   tearDown(() async {
@@ -72,6 +83,15 @@ void main() {
     expect(state().phase, ScanPhase.done);
     expect(state().sortedDevices.map((d) => d.ip), ['10.42.0.1', '10.42.0.20']);
     expect(lock.held, 0);
+  });
+
+  test('looks for newer recognition rules once a scan finishes, not before', () async {
+    final running = ctrl().scan();
+    await pumpEventQueue();
+    expect(updater.checks, 0);
+    await bridge.finish(count: 0);
+    await running;
+    expect(updater.checks, 1);
   });
 
   test('a second scan keeps old devices offline until they answer', () async {

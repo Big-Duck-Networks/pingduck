@@ -55,6 +55,8 @@ dependencies:
   posthog_flutter: ^5.58.0
   crypto: ^3.0.7  # SHA-256 of Windows updates (lib/core/desktop/updates.dart)
   material_ui: ^1.13.0
+  cryptography: ^2.9.0  # Ed25519 check of downloaded rule packs
+  shared_preferences: ^2.5.6
 dev_dependencies:
   flutter_test:
     sdk: flutter
