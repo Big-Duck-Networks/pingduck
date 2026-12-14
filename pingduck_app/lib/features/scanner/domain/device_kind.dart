@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../recognition/rule_pack.dart';
 import 'discovered_device.dart';

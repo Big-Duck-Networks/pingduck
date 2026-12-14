@@ -2,7 +2,7 @@
 // tapping Scan streams the devices the native core finds into the UI.
 //
 //   flutter test integration_test -d <device-id>
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
