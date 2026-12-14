@@ -6,9 +6,11 @@ import 'vendor_name.dart';
 /// [user]: the user said so (Node Inspect's Edit).
 /// [known]: the device said so itself (mDNS, UPnP, its SSDP server string,
 /// a rule-pack rule on something only it would say).
+/// [community]: what most users who named a device with this fingerprint said
+/// (shared_recognition.dart).
 /// [likely]: inferred from indirect signals (MAC vendor, hostname, TTL), or
 /// learned from a label the user gave a device that looks the same.
-enum Confidence { user, known, likely }
+enum Confidence { user, known, community, likely }
 
 class Fact {
   const Fact(this.value, this.confidence);
@@ -17,6 +19,7 @@ class Fact {
 
   bool get isGuess => confidence == Confidence.likely;
   bool get isUser => confidence == Confidence.user;
+  bool get isCommunity => confidence == Confidence.community;
 
   @override
   bool operator ==(Object other) => other is Fact && other.value == value && other.confidence == confidence;
@@ -25,7 +28,7 @@ class Fact {
   int get hashCode => Object.hash(value, confidence);
 
   @override
-  String toString() => '$value${isGuess ? ' (likely)' : ''}';
+  String toString() => '$value${isGuess ? ' (likely)' : isCommunity ? ' (community)' : ''}';
 }
 
 class OperatingSystem {
@@ -37,9 +40,11 @@ class OperatingSystem {
 
   bool get isGuess => confidence == Confidence.likely;
   bool get isUser => confidence == Confidence.user;
+  bool get isCommunity => confidence == Confidence.community;
 
   @override
-  String toString() => '$name${version == null ? '' : ' $version'}${isGuess ? ' (likely)' : ''}';
+  String toString() =>
+      '$name${version == null ? '' : ' $version'}${isGuess ? ' (likely)' : isCommunity ? ' (community)' : ''}';
 }
 
 /// What a device is, as far as its own signals tell. Fields without a
@@ -57,8 +62,8 @@ class Recognition {
   bool get hasDevice => brand != null || model != null || family != null || module != null;
 
   /// What the device is, in a few words, for lists and the topology:
-  /// "Google Nest Mini", else the family ("ThinkPad"), else the brand. A
-  /// guess when any part of it is one. Null without a brand, model or family.
+  /// "Google Nest Mini", else the family ("ThinkPad"), else the brand. Only as
+  /// sure as its least sure part. Null without a brand, model or family.
   Fact? get summary {
     final b = brand, m = model, f = family;
     final named = m ?? f;
@@ -69,42 +74,50 @@ class Recognition {
     return Fact(text, _weakest([named, b]));
   }
 
-  /// Any guess makes the whole a guess; else anything the device said.
+  /// Any guess makes the whole a guess; else anything other users said; else
+  /// anything the device said.
   static Confidence _weakest(List<Fact?> facts) {
     final c = [for (final f in facts) if (f != null) f.confidence];
-    if (c.contains(Confidence.likely)) return Confidence.likely;
-    if (c.contains(Confidence.known)) return Confidence.known;
+    for (final weak in const [Confidence.likely, Confidence.community, Confidence.known]) {
+      if (c.contains(weak)) return weak;
+    }
     return Confidence.user;
   }
 
-  bool get hasGuesses =>
-      (brand?.isGuess ?? false) ||
-      (model?.isGuess ?? false) ||
-      (family?.isGuess ?? false) ||
-      (module?.isGuess ?? false) ||
-      (os?.isGuess ?? false);
+  /// Whether anything shown comes from neither the user nor the device, so
+  /// there is something for the user to confirm.
+  bool get canConfirm {
+    bool open(Confidence? c) => c == Confidence.likely || c == Confidence.community;
+    return open(brand?.confidence) ||
+        open(model?.confidence) ||
+        open(family?.confidence) ||
+        open(module?.confidence) ||
+        open(os?.confidence);
+  }
 }
 
 /// Turns the signals a scan collected into Brand, Model, Family and OS.
 /// Pure and cheap, so it runs whenever a device is shown.
 abstract final class Recognizer {
   /// Per field, the user's own label wins, then what the device said itself,
-  /// then [learned] (the label of a device with the same fingerprint), then
-  /// the guesses from indirect signals.
-  static Recognition of(DiscoveredDevice d, DeviceKind kind, {DeviceLabel? learned}) {
+  /// then [learned] (the user's label for a device with the same fingerprint),
+  /// then [community] (other users' label for it), then the guesses from
+  /// indirect signals.
+  static Recognition of(DiscoveredDevice d, DeviceKind kind, {DeviceLabel? learned, DeviceLabel? community}) {
     final auto = _auto(d, kind);
     final mine = d.label;
-    if ((mine == null || mine.isEmpty) && (learned == null || learned.isEmpty)) return auto;
+    if ((mine?.isEmpty ?? true) && (learned?.isEmpty ?? true) && (community?.isEmpty ?? true)) return auto;
 
-    Fact? pick(String? own, Fact? guess, String? taught) {
+    Fact? pick(String? own, Fact? guess, String? taught, String? shared) {
       if (own != null) return Fact(own, Confidence.user);
       if (guess != null && !guess.isGuess) return guess;
       if (taught != null) return Fact(taught, Confidence.likely);
+      if (shared != null) return Fact(shared, Confidence.community);
       return guess;
     }
 
-    final brand = pick(mine?.brand, auto.brand, learned?.brand);
-    final model = pick(mine?.model, auto.model, learned?.model);
+    final brand = pick(mine?.brand, auto.brand, learned?.brand, community?.brand);
+    final model = pick(mine?.model, auto.model, learned?.model, community?.model);
     var family = auto.family;
     if (model != auto.model && model != null) {
       final f = _family(brand?.value, _withoutBrand(model.value, brand?.value));
@@ -114,8 +127,12 @@ abstract final class Recognizer {
     var os = auto.os;
     if (mine?.os != null) {
       os = _labelOs(mine!.os!, Confidence.user);
-    } else if ((os == null || os.isGuess) && learned?.os != null) {
-      os = _labelOs(learned!.os!, Confidence.likely);
+    } else if (os == null || os.isGuess) {
+      if (learned?.os != null) {
+        os = _labelOs(learned!.os!, Confidence.likely);
+      } else if (community?.os != null) {
+        os = _labelOs(community!.os!, Confidence.community);
+      }
     }
     return Recognition(brand: brand, model: model, family: family, module: auto.module, os: os);
   }

@@ -15,6 +15,7 @@ import '../../scanner/domain/discovered_device.dart';
 import '../../recognition/fingerprint.dart';
 import '../../recognition/learned_labels.dart';
 import '../../recognition/recognition.dart';
+import '../../recognition/shared_recognition.dart';
 import '../../scanner/presentation/overview_screen.dart' show renameDevice;
 import '../../tools/presentation/tools_screen.dart';
 import '../application/diagnostics_controller.dart';
@@ -94,7 +95,8 @@ class _Inspector extends ConsumerWidget {
     final liveRtt = diag.pings.isNotEmpty ? diag.pings.last : (d.isOnline ? d.rttMs : null);
     final fingerprint = Fingerprint.of(d);
     final learned = fingerprint == null ? null : ref.watch(learnedLabelsProvider).value?[fingerprint];
-    final recognition = Recognizer.of(d, kind, learned: learned);
+    final community = fingerprint == null ? null : ref.watch(communityLabelsProvider).value?[fingerprint];
+    final recognition = Recognizer.of(d, kind, learned: learned, community: community);
 
     return ListView(
       padding: const EdgeInsets.all(16),

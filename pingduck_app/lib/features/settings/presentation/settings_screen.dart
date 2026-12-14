@@ -19,6 +19,7 @@ import '../../account/presentation/account_details_screen.dart';
 import '../../agent/domain/agent_unit.dart';
 import '../../agent/presentation/add_unit_intro_screen.dart';
 import '../../auth/account_auth.dart';
+import '../../recognition/shared_recognition.dart';
 import '../../scanner/application/scan_controller.dart';
 import '../../shell/app_shell.dart';
 import '../../subscription/presentation/paywall_screen.dart';
@@ -99,6 +100,7 @@ class _AppSettingsTab extends ConsumerWidget {
                 : null;
     final themeMode = ref.watch(appThemeModeProvider);
     final crashReporting = ref.watch(crashReportingProvider).value ?? true;
+    final recognitionOn = ref.watch(deviceRecognitionProvider).value ?? true;
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -229,6 +231,24 @@ class _AppSettingsTab extends ConsumerWidget {
 
         // PRIVACY Section
         const _SectionHeader('PRIVACY'),
+        _SettingRow(
+          title: 'Device recognition',
+          subtitle: recognitionOn
+              ? 'Names devices from other users’ answers. Sends a device fingerprint without MAC addresses or '
+                  'names; labels you save while signed in are shared.'
+              : 'Off · Nothing is looked up or shared',
+          trailing: Switch(
+            key: const Key('device_recognition_switch'),
+            value: recognitionOn,
+            activeTrackColor: PingDuckColors.route,
+            onChanged: (on) async {
+              await ref.read(localStoreProvider).setSetting(deviceRecognitionKey, on ? '1' : '0');
+              ref.invalidate(deviceRecognitionProvider);
+              if (on) ref.read(scanControllerProvider.notifier).lookupShared();
+            },
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: PingDuckColors.hairline),
         _SettingRow(
           title: 'Privacy settings',
           subtitle: crashReporting ? 'Crash reporting on · Privacy policy & terms' : 'Crash reporting off · Privacy policy & terms',

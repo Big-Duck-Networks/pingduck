@@ -7,7 +7,8 @@ import '../../recognition/brand_logo.dart';
 import '../../recognition/recognition.dart';
 
 /// Node Inspect's Device and Operating system cards. Only fields with a
-/// signal behind them are shown; inferred ones carry a LIKELY tag.
+/// signal behind them are shown; inferred ones carry a LIKELY tag and other
+/// users' answers a COMMUNITY one.
 /// [onEdit] opens the label editor, and [onConfirm] confirms inferred facts.
 class RecognitionPanels extends StatelessWidget {
   const RecognitionPanels(
@@ -34,7 +35,7 @@ class RecognitionPanels extends StatelessWidget {
       ),
     );
 
-    Widget? buildConfirm() => onConfirm == null || !r.hasGuesses
+    Widget? buildConfirm() => onConfirm == null || !r.canConfirm
         ? null
         : TextButton.icon(
             onPressed: onConfirm,
@@ -96,7 +97,7 @@ class RecognitionPanels extends StatelessWidget {
           _FactsPanel(
             title: 'Operating system',
             icon: Icons.terminal_outlined,
-            trailing: r.hasDevice ? (os.isGuess ? buildConfirm() : null) : deviceTrailing,
+            trailing: r.hasDevice ? (os.isGuess || os.isCommunity ? buildConfirm() : null) : deviceTrailing,
             headline: Fact(os.version == null ? os.name : '${os.name} ${os.version}', os.confidence),
             caption: 'Operating system',
             logo: BrandLogo.forName(os.name),
@@ -150,9 +151,11 @@ class _FactsPanel extends StatelessWidget {
                     Text(
                       headline.isGuess
                           ? '$caption · likely'
-                          : headline.isUser
-                              ? '$caption · set by you'
-                              : caption,
+                          : headline.isCommunity
+                              ? '$caption · community'
+                              : headline.isUser
+                                  ? '$caption · set by you'
+                                  : caption,
                       style: PdText.bodySm.copyWith(color: PingDuckColors.inkSecondary),
                     ),
                   ],
@@ -191,6 +194,7 @@ class _FactRow extends StatelessWidget {
               spacing: 6,
               children: [
                 if (fact.isGuess) const PdChip('LIKELY', tone: PdTone.pending),
+                if (fact.isCommunity) const PdChip('COMMUNITY', tone: PdTone.route),
                 Text(fact.value, style: PdText.bodyMd, textAlign: TextAlign.end),
               ],
             ),

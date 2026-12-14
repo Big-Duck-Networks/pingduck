@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pingduck_app/features/scanner/presentation/device_card.dart';
 import 'package:pingduck_app/core/theme/pingduck_colors.dart';
 import 'package:pingduck_app/features/auth/account_auth.dart';
+import 'package:pingduck_app/features/recognition/fingerprint.dart';
+import 'package:pingduck_app/features/recognition/shared_recognition.dart';
 import 'package:pingduck_app/features/scanner/application/scan_controller.dart';
 import 'package:pingduck_app/features/scanner/domain/discovered_device.dart';
 import 'package:pingduck_app/core/constants/app_version.dart';
@@ -24,6 +26,7 @@ void main() {
   late FakeBridge bridge;
   late FakeLan lan;
   late FakeAuth auth;
+  late FakeRecognitionRepository shared;
 
   late LocalStore currentStore;
 
@@ -41,6 +44,7 @@ void main() {
   }) async {
     bridge = FakeBridge();
     auth = FakeAuth(accounts: accounts);
+    shared = FakeRecognitionRepository();
     lan = FakeLan(connected);
     final store = memoryStore();
     currentStore = store;
@@ -68,6 +72,7 @@ void main() {
         onboardedProvider.overrideWith(() => Onboarded(onboarded)),
         lanConnectivityProvider.overrideWithValue(lan),
         accountAuthProvider.overrideWithValue(auth),
+        recognitionRepositoryProvider.overrideWithValue(shared),
         // The real RevenueCat SDK has no platform side in tests.
         billingProvider.overrideWithValue(FakeBilling()),
         if (agents != null) myAgentsProvider.overrideWith((ref) async => agents),
@@ -792,5 +797,64 @@ void main() {
     expect(await currentStore.setting('autoScanOnLaunch'), '0');
     expect(await currentStore.setting('isPremium'), '0');
     expect(await currentStore.setting('quotaLimit'), isNull);
+  });
+
+  testWidgets("other users' answers show as COMMUNITY, and CONFIRM votes for them", (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    final pc = DiscoveredDevice(
+      ip: '10.42.0.100',
+      vendor: 'LCFC(Hefei) Electronics Technology co., ltd',
+      ttl: 128,
+      sources: const {DiscoverySource.icmp},
+      firstSeen: DateTime(2026, 10, 5),
+      lastSeen: DateTime(2026, 10, 5),
+    );
+    const answer = DeviceLabel(brand: 'Lenovo', model: 'ThinkCentre M70q', os: 'Windows 11');
+    await tester.pumpWidget(await app(tester, onboarded: true, cached: [pc], accounts: {'me@example.invalid': 'pw'}));
+    await auth.signIn('me@example.invalid', 'pw');
+    shared.answers[Fingerprint.of(pc)!] = answer;
+    await settleScan(tester);
+
+    await scrollTo(tester, find.text('10.42.0.100'));
+    expect(find.textContaining('Lenovo ThinkCentre M70q · community'), findsOneWidget);
+    await tester.tap(find.text('10.42.0.100').first);
+    await tester.pumpAndSettle();
+    expect(find.text('COMMUNITY'), findsWidgets);
+    expect(find.text('LIKELY'), findsNothing);
+    expect(find.text('Model · community'), findsOneWidget);
+
+    await tester.tap(find.text('EDIT'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('It is also shared'), findsOneWidget);
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+    expect(shared.votes, isEmpty);
+
+    await tester.tap(find.text('CONFIRM').first);
+    await tester.pumpAndSettle();
+    expect(shared.votes, [(Fingerprint.of(pc)!, answer)]);
+    expect(find.text('COMMUNITY'), findsNothing);
+
+    await tester.tap(find.text('EDIT'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RESET'));
+    await tester.pumpAndSettle();
+    expect(shared.votes.last, (Fingerprint.of(pc)!, const DeviceLabel()));
+    expect(find.text('COMMUNITY'), findsWidgets);
+  });
+
+  testWidgets('without an account the label editor says the answer stays on the phone', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(await app(tester, onboarded: true, cached: [dev('10.42.0.20', hostname: 'box')]));
+    await settleScan(tester);
+    await scrollTo(tester, find.text('10.42.0.20'));
+    await tester.tap(find.text('10.42.0.20').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('EDIT'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Stays on this phone'), findsOneWidget);
   });
 }

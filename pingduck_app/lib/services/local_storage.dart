@@ -67,13 +67,28 @@ class Devices extends Table {
 
 /// Labels the user gave, by device fingerprint (features/recognition/
 /// fingerprint.dart), offered as a guess for other devices that look the
-/// same, on any network. Stays on this phone.
+/// same, on any network. This table stays on this phone; sharing a saved label
+/// is a separate vote (shared_recognition.dart).
 class LearnedLabels extends Table {
   TextColumn get fingerprint => text()();
   TextColumn get brand => text().nullable()();
   TextColumn get model => text().nullable()();
   TextColumn get os => text().nullable()();
   DateTimeColumn get learnedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {fingerprint};
+}
+
+/// What the shared database (features/recognition/shared_recognition.dart)
+/// answered for a fingerprint. All three null means it had no answer, cached
+/// too so it isn't asked again for a while.
+class CommunityLabels extends Table {
+  TextColumn get fingerprint => text()();
+  TextColumn get brand => text().nullable()();
+  TextColumn get model => text().nullable()();
+  TextColumn get os => text().nullable()();
+  DateTimeColumn get fetchedAt => dateTime()();
 
   @override
   Set<Column> get primaryKey => {fingerprint};
@@ -109,12 +124,12 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Networks, Devices, Settings, LearnedLabels])
+@DriftDatabase(tables: [Networks, Devices, Settings, LearnedLabels, CommunityLabels])
 class LocalStore extends _$LocalStore {
   LocalStore([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'pingduck'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -137,6 +152,7 @@ class LocalStore extends _$LocalStore {
             await _addColumn(m, devices, devices.txt);
             await _addColumn(m, devices, devices.location);
           }
+          if (from < 8) await _createTable(m, communityLabels);
         },
         beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),
       );
@@ -282,6 +298,7 @@ class LocalStore extends _$LocalStore {
         await delete(devices).go();
         await delete(networks).go();
         await delete(learnedLabels).go();
+        await delete(communityLabels).go();
         await (delete(settings)..where((s) => s.key.equals('lastNetworkId'))).go();
       });
 
@@ -343,6 +360,34 @@ class LocalStore extends _$LocalStore {
       learnedAt: DateTime.now(),
     ));
   }
+
+  /// The shared database's cached answers; fingerprints it had none for are
+  /// left out.
+  Future<Map<String, DeviceLabel>> cachedCommunityLabels() async => {
+        for (final r in await select(communityLabels).get())
+          if (r.brand != null || r.model != null || r.os != null)
+            r.fingerprint: DeviceLabel(brand: r.brand, model: r.model, os: r.os),
+      };
+
+  /// Fingerprints asked about after [since], answered or not.
+  Future<Set<String>> communityAskedSince(DateTime since) async => {
+        for (final r in await (select(communityLabels)..where((c) => c.fetchedAt.isBiggerThanValue(since))).get())
+          r.fingerprint,
+      };
+
+  /// Stores what a lookup made at [at] answered; null for no answer.
+  Future<void> cacheCommunity(Map<String, DeviceLabel?> answers, DateTime at) => batch((b) {
+        b.insertAllOnConflictUpdate(communityLabels, [
+          for (final MapEntry(key: fingerprint, value: label) in answers.entries)
+            CommunityLabelsCompanion.insert(
+              fingerprint: fingerprint,
+              brand: Value(label?.brand),
+              model: Value(label?.model),
+              os: Value(label?.os),
+              fetchedAt: at,
+            ),
+        ]);
+      });
 
   Future<String?> setting(String key) async =>
       (await (select(settings)..where((s) => s.key.equals(key))).getSingleOrNull())?.value;

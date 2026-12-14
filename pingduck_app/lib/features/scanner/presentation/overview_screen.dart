@@ -11,6 +11,7 @@ import '../../../services/billing.dart';
 import '../../../services/scan_quota.dart';
 import '../../device_details/application/diagnostics_controller.dart';
 import '../../recognition/learned_labels.dart';
+import '../../recognition/shared_recognition.dart';
 import '../../shell/app_shell.dart';
 import '../../subscription/presentation/paywall_screen.dart';
 import '../../tools/presentation/tools_screen.dart';
@@ -84,6 +85,7 @@ class OverviewScreen extends ConsumerWidget {
     if (!ref.watch(lanConnectedProvider).isOnLan) return const _NotConnected();
     final scan = ref.watch(scanControllerProvider);
     final taught = ref.watch(learnedLabelsProvider).value;
+    final community = ref.watch(communityLabelsProvider).value;
     final sort = ref.watch(ledgerSortProvider);
     final filter = ref.watch(ledgerFilterProvider);
     final controller = ref.read(scanControllerProvider.notifier);
@@ -170,7 +172,7 @@ class OverviewScreen extends ConsumerWidget {
                 itemBuilder: (_, i) => DeviceCard(
                   device: ledger[i],
                   kind: scan.kindOf(ledger[i]),
-                  recognition: recognitionOf(ledger[i], scan.kindOf(ledger[i]), taught),
+                  recognition: recognitionOf(ledger[i], scan.kindOf(ledger[i]), taught, community),
                   isSelf: ledger[i].ip == scan.lan?.ip,
                   onTap: () => inspect(ref, ledger[i]),
                   onLongPress: () => renameDevice(context, ref, ledger[i]),

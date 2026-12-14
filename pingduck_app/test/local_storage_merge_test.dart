@@ -187,4 +187,27 @@ void main() {
     expect(d.txt, {'model': 'DS920+', 'os': 'DSM 7'});
     expect(d.location, 'http://10.42.0.5:5000/description.xml');
   });
+
+  test('a v7 cache gains the community table without losing anything', () async {
+    final dir = await Directory.systemTemp.createTemp('pingduck_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/pingduck.sqlite');
+
+    final v7 = LocalStore(NativeDatabase(file));
+    final n = await v7.networkFor(key: 'k', cidr: '10.42.0.0/24');
+    await v7.saveDevices(n, [const DiscoveredDevice(ip: '10.42.0.5', hostname: 'nas')]);
+    await v7.learn('v=synology', const DeviceLabel(model: 'DS920+'));
+    await v7.customStatement('DROP TABLE community_labels');
+    await v7.customStatement('PRAGMA user_version = 7');
+    await v7.close();
+
+    final reopened = LocalStore(NativeDatabase(file));
+    addTearDown(reopened.close);
+    expect((await reopened.devicesOf(n)).single.hostname, 'nas');
+    expect(await reopened.learned(), {'v=synology': const DeviceLabel(model: 'DS920+')});
+    final now = DateTime.now();
+    await reopened.cacheCommunity({'hit': const DeviceLabel(brand: 'HP'), 'miss': null}, now);
+    expect(await reopened.cachedCommunityLabels(), {'hit': const DeviceLabel(brand: 'HP')});
+    expect(await reopened.communityAskedSince(now.subtract(const Duration(days: 7))), {'hit', 'miss'});
+  });
 }

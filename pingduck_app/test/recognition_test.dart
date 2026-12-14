@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pingduck_app/features/recognition/fingerprint.dart';
+import 'package:pingduck_app/features/recognition/learned_labels.dart';
 import 'package:pingduck_app/features/recognition/recognition.dart';
 import 'package:pingduck_app/features/recognition/vendor_name.dart';
 import 'package:pingduck_app/features/scanner/domain/device_kind.dart';
@@ -239,7 +240,7 @@ void main() {
         hostname: 'ipad',
         sources: {DiscoverySource.icmp, DiscoverySource.mdns},
       ));
-      expect(inferred.hasGuesses, isTrue);
+      expect(inferred.canConfirm, isTrue);
 
       final confirmed = recognize(device(
         vendor: 'Apple, Inc.',
@@ -248,7 +249,62 @@ void main() {
         sources: {DiscoverySource.icmp, DiscoverySource.mdns},
         label: const DeviceLabel(brand: 'Apple', model: 'J482AP', os: 'iPadOS'),
       ));
-      expect(confirmed.hasGuesses, isFalse);
+      expect(confirmed.canConfirm, isFalse);
+    });
+  });
+
+  group('community answers', () {
+    const shared = DeviceLabel(brand: 'Dell', model: 'OptiPlex 7010', os: 'Ubuntu 24.04');
+    final pc = device(vendor: 'LCFC(Hefei) Electronics Technology co., ltd', ttl: 128);
+
+    test('beat local guesses', () {
+      expect(recognize(pc).brand, const Fact('Lenovo', Confidence.likely));
+      final r = Recognizer.of(pc, DeviceKind.of(pc), community: shared);
+      expect(r.brand, const Fact('Dell', Confidence.community));
+      expect(r.model, const Fact('OptiPlex 7010', Confidence.community));
+      expect(r.os?.name, 'Ubuntu');
+      expect(r.os?.confidence, Confidence.community);
+      expect(r.summary, const Fact('Dell OptiPlex 7010', Confidence.community));
+      expect(r.canConfirm, isTrue);
+    });
+
+    test('lose to what the device says itself', () {
+      final printer = device(
+        vendor: 'HP Inc.',
+        model: 'HP OfficeJet Pro 9010 series',
+        server: 'Linux/5.15, UPnP/1.0',
+        sources: {DiscoverySource.icmp, DiscoverySource.mdns},
+      );
+      final r = Recognizer.of(printer, DeviceKind.of(printer), community: shared);
+      expect(r.brand, const Fact('HP', Confidence.known));
+      expect(r.model, const Fact('OfficeJet Pro 9010 series', Confidence.known));
+      expect(r.os?.name, 'Linux');
+      expect(r.os?.confidence, Confidence.known);
+    });
+
+    test("lose to the user's own label, and to their label for a look-alike", () {
+      final labeled = device(vendor: pc.vendor, ttl: 128, label: const DeviceLabel(brand: 'Lenovo'));
+      final own = Recognizer.of(labeled, DeviceKind.of(labeled), community: shared);
+      expect(own.brand, const Fact('Lenovo', Confidence.user));
+      expect(own.model, const Fact('OptiPlex 7010', Confidence.community));
+
+      final r = Recognizer.of(pc, DeviceKind.of(pc),
+          learned: const DeviceLabel(model: 'ThinkCentre M70q'), community: shared);
+      expect(r.model, const Fact('ThinkCentre M70q', Confidence.likely));
+      expect(r.brand, const Fact('Dell', Confidence.community));
+    });
+
+    test('a summary with any guess in it stays a guess', () {
+      final r = Recognizer.of(pc, DeviceKind.of(pc), community: const DeviceLabel(model: 'OptiPlex 7010'));
+      expect(r.summary?.confidence, Confidence.likely); // the brand is from the MAC
+    });
+
+    test('a list row picks up an answer that arrives later', () {
+      final kind = DeviceKind.of(pc);
+      expect(recognitionOf(pc, kind, null, null).model, isNull);
+      final r = recognitionOf(pc, kind, null, {Fingerprint.of(pc)!: shared});
+      expect(r.model, const Fact('OptiPlex 7010', Confidence.community));
+      expect(recognitionOf(pc, kind, null, null).model, isNull);
     });
   });
 }

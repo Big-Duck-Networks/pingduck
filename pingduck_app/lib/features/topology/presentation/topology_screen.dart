@@ -8,6 +8,7 @@ import '../../../core/theme/pingduck_theme.dart';
 import '../../../core/widgets/pd_widgets.dart';
 import '../../device_details/application/diagnostics_controller.dart';
 import '../../recognition/learned_labels.dart';
+import '../../recognition/shared_recognition.dart';
 import '../../scanner/application/scan_controller.dart';
 import '../../scanner/domain/device_kind.dart';
 import '../../scanner/domain/discovered_device.dart';
@@ -39,6 +40,7 @@ class TopologyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scan = ref.watch(scanControllerProvider);
     final taught = ref.watch(learnedLabelsProvider).value;
+    final community = ref.watch(communityLabelsProvider).value;
     final group = ref.watch(_groupProvider);
     final focusIp = ref.watch(_focusProvider);
 
@@ -112,7 +114,7 @@ class TopologyScreen extends ConsumerWidget {
                     labelOf: (d) {
                       // A device with no name of its own shows what it is.
                       if (d.customName != null || d.hostname != null) return d.displayName;
-                      return recognitionOf(d, scan.kindOf(d), taught).summary?.value ??
+                      return recognitionOf(d, scan.kindOf(d), taught, community).summary?.value ??
                           (d.displayName == d.ip ? d.shortIp : d.displayName);
                     },
                     focusIp: focus?.ip,
