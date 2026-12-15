@@ -1,0 +1,6 @@
+401
+Server: thttpd
+WWW-Authenticate: Basic realm="printer"
+Content-Type: text/html
+
+<html><head><title>401 Unauthorized</title></head><body></body></html>

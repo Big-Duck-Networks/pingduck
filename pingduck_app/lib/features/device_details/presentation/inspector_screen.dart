@@ -19,6 +19,9 @@ import '../../recognition/recognition.dart';
 import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
 import '../../scanner/presentation/overview_screen.dart' show renameDevice;
+import '../../security/application/health.dart';
+import '../../security/domain/port_catalog.dart';
+import '../../security/presentation/health_widgets.dart';
 import '../../tools/presentation/tools_screen.dart';
 import '../application/diagnostics_controller.dart';
 import 'label_editor.dart';
@@ -100,6 +103,7 @@ class _Inspector extends ConsumerWidget {
     final learned = fingerprint == null ? null : ref.watch(learnedLabelsProvider).value?[fingerprint];
     final community = fingerprint == null ? null : ref.watch(communityLabelsProvider).value?[fingerprint];
     final recognition = Recognizer.of(d, kind, learned: learned, community: community);
+    final findings = ref.watch(networkHealthProvider)?.active.where((f) => f.deviceId == d.id).toList() ?? const [];
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -138,7 +142,23 @@ class _Inspector extends ConsumerWidget {
         const SizedBox(height: 16),
         _RttPanel(device: d, diag: diag, onToggle: ctrl.togglePing, subnet: scan.lan?.cidr),
         const SizedBox(height: 16),
-        _PortPanel(diag: diag, onQuick: () => ctrl.scanPorts(), onDeep: () => ctrl.scanPorts(deep: true)),
+        if (findings.isNotEmpty) ...[
+          PdPanel(
+            title: 'Network health',
+            icon: Icons.health_and_safety_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final f in findings) FindingTile(f, linkDevice: false)],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        _PortPanel(
+          device: d,
+          diag: diag,
+          onQuick: () => ctrl.scanPorts(),
+          onDeep: () => ctrl.scanPorts(deep: true),
+        ),
         const SizedBox(height: 16),
         _ServicesPanel(device: d),
         const SizedBox(height: 16),
@@ -391,7 +411,8 @@ class _RttChart extends CustomPainter {
 }
 
 class _PortPanel extends StatelessWidget {
-  const _PortPanel({required this.diag, required this.onQuick, required this.onDeep});
+  const _PortPanel({required this.device, required this.diag, required this.onQuick, required this.onDeep});
+  final DiscoveredDevice device;
   final DiagnosticsState diag;
   final VoidCallback onQuick;
   final VoidCallback onDeep;
@@ -401,11 +422,20 @@ class _PortPanel extends StatelessWidget {
     final running = diag.portScan == PortScanState.running;
     final done = diag.portScan == PortScanState.done;
     final open = diag.openPorts.toList()..sort();
-    final deep = diag.scannedPorts.length > commonPorts.length;
+    final deep = diag.scannedPorts.length > quickScanPorts.length;
+    // Until a scan here, what the last network check found.
+    final checkedAt = !running && !done ? device.portsScannedAt : null;
+    final stored = checkedAt == null ? const <int>[] : (device.openPorts.toList()..sort());
     return PdPanel(
       title: 'Port matrix recon',
       icon: Icons.track_changes,
-      trailing: PdChip(done ? '${open.length} open / ${diag.scannedPorts.length}' : 'TCP connect'),
+      trailing: PdChip(
+        done
+            ? '${open.length} open / ${diag.scannedPorts.length}'
+            : checkedAt != null
+                ? '${stored.length} open'
+                : 'TCP connect',
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -413,6 +443,13 @@ class _PortPanel extends StatelessWidget {
             const LinearProgressIndicator(),
             const SizedBox(height: 8),
             Text('Probing ${diag.scannedPorts.length} ports…', style: PdText.code),
+          ] else if (checkedAt != null) ...[
+            Text('From the network check ${checkedAgo(checkedAt)}.', style: PdText.bodySm),
+            const SizedBox(height: 8),
+            if (stored.isEmpty)
+              Text('No open ports among the ones the check tries.', style: PdText.bodySm)
+            else
+              for (final p in stored) _PortRow(info: portInfo(p)),
           ] else if (!done)
             Text(
               'Checks which TCP ports accept connections. Closed and filtered ports look the same from here.',
@@ -428,8 +465,8 @@ class _PortPanel extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final p in commonPorts.where((p) => !diag.openPorts.contains(p.port)))
-                  PdChip('${p.port}', tone: PdTone.neutral),
+                for (final p in quickScanPorts.where((p) => !diag.openPorts.contains(p)))
+                  PdChip('$p', tone: PdTone.neutral),
               ],
             ),
             const SizedBox(height: 4),

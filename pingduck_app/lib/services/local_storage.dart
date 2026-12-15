@@ -5,6 +5,7 @@ import 'package:pingduck_core/pingduck_core.dart' show PdDevice;
 
 import '../features/scanner/domain/discovered_device.dart';
 import '../features/scanner/domain/remote_device.dart';
+import '../features/security/domain/probes.dart';
 
 part 'local_storage.g.dart';
 
@@ -23,6 +24,11 @@ class Networks extends Table {
   /// Supabase `networks.id`, set when the person adds a monitoring unit on
   /// this network. Nothing about a network leaves the phone before that.
   TextColumn get remoteId => text().nullable()();
+
+  /// When the last complete network check started, and whether the router
+  /// answered it as a UPnP gateway.
+  DateTimeColumn get securityCheckedAt => dateTime().nullable()();
+  BoolColumn get upnpEnabled => boolean().nullable()();
 }
 
 /// Devices per network, keyed by IP: without MACs (Android) the IP is the
@@ -61,8 +67,60 @@ class Devices extends Table {
   TextColumn get labelModel => text().nullable()();
   TextColumn get labelOs => text().nullable()();
 
+  /// The last network check: open ports as CSV, the web pages on them as
+  /// JSON (HttpProbe), and when it ran.
+  TextColumn get openPorts => text().nullable()();
+  TextColumn get httpProbes => text().nullable()();
+  DateTimeColumn get portsScannedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {networkId, ip};
+}
+
+/// The ports the router forwarded at the last network check that could ask it.
+class UpnpMappings extends Table {
+  IntColumn get networkId => integer().references(Networks, #id, onDelete: KeyAction.cascade)();
+  TextColumn get protocol => text()();
+  IntColumn get externalPort => integer()();
+  TextColumn get internalClient => text()();
+  IntColumn get internalPort => integer()();
+  TextColumn get description => text()();
+  BoolColumn get enabled => boolean()();
+  IntColumn get leaseDuration => integer()();
+
+  @override
+  Set<Column> get primaryKey => {networkId, protocol, externalPort};
+}
+
+/// Findings the user marked as expected, with the facts they saw, so a
+/// finding comes back when those change.
+class DismissedFindings extends Table {
+  IntColumn get networkId => integer().references(Networks, #id, onDelete: KeyAction.cascade)();
+  TextColumn get findingKey => text()();
+  TextColumn get facts => text()();
+  DateTimeColumn get dismissedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {networkId, findingKey};
+}
+
+/// A network's stored check results.
+class NetworkSecurity {
+  const NetworkSecurity({
+    this.gateway,
+    this.checkedAt,
+    this.upnpEnabled = false,
+    this.mappings = const [],
+    this.dismissed = const {},
+  });
+
+  final String? gateway;
+  final DateTime? checkedAt;
+  final bool upnpEnabled;
+  final List<PortMapping> mappings;
+
+  /// Finding key to the facts it was dismissed with.
+  final Map<String, String> dismissed;
 }
 
 /// Labels the user gave, by device fingerprint (features/recognition/
@@ -124,12 +182,12 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Networks, Devices, Settings, LearnedLabels, CommunityLabels])
+@DriftDatabase(tables: [Networks, Devices, Settings, LearnedLabels, CommunityLabels, UpnpMappings, DismissedFindings])
 class LocalStore extends _$LocalStore {
   LocalStore([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'pingduck'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -153,6 +211,15 @@ class LocalStore extends _$LocalStore {
             await _addColumn(m, devices, devices.location);
           }
           if (from < 8) await _createTable(m, communityLabels);
+          if (from < 9) {
+            await _addColumn(m, networks, networks.securityCheckedAt);
+            await _addColumn(m, networks, networks.upnpEnabled);
+            await _addColumn(m, devices, devices.openPorts);
+            await _addColumn(m, devices, devices.httpProbes);
+            await _addColumn(m, devices, devices.portsScannedAt);
+            await _createTable(m, upnpMappings);
+            await _createTable(m, dismissedFindings);
+          }
         },
         beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),
       );
@@ -285,6 +352,82 @@ class LocalStore extends _$LocalStore {
         b.insertAllOnConflictUpdate(devices, [for (final d in list) _toRow(networkId, d)]);
       });
 
+  /// Stores what a network check found on one device.
+  Future<void> savePorts(int networkId, String ip, Set<int> open, List<HttpProbe> probes, DateTime at) =>
+      (update(devices)..where((d) => d.networkId.equals(networkId) & d.ip.equals(ip))).write(DevicesCompanion(
+        openPorts: Value((open.toList()..sort()).join(',')),
+        httpProbes: Value(HttpProbe.encodeList(probes)),
+        portsScannedAt: Value(at),
+      ));
+
+  /// Records a complete check. A null [upnpEnabled] means the router couldn't
+  /// be asked, so what it said before stays.
+  Future<void> finishSecurityCheck(
+    int networkId,
+    DateTime at, {
+    bool? upnpEnabled,
+    List<PortMapping>? mappings,
+  }) =>
+      transaction(() async {
+        final written = await (update(networks)..where((n) => n.id.equals(networkId))).write(NetworksCompanion(
+          securityCheckedAt: Value(at),
+          upnpEnabled: upnpEnabled == null ? const Value.absent() : Value(upnpEnabled),
+        ));
+        // Forgotten while the check ran.
+        if (written == 0 || mappings == null) return;
+        await (delete(upnpMappings)..where((m) => m.networkId.equals(networkId))).go();
+        for (final m in mappings) {
+          await into(upnpMappings).insertOnConflictUpdate(UpnpMappingsCompanion.insert(
+            networkId: networkId,
+            protocol: m.protocol,
+            externalPort: m.externalPort,
+            internalClient: m.internalClient,
+            internalPort: m.internalPort,
+            description: m.description,
+            enabled: m.enabled,
+            leaseDuration: m.leaseDuration,
+          ));
+        }
+      });
+
+  Future<NetworkSecurity> securityOf(int networkId) async {
+    final network = await (select(networks)..where((n) => n.id.equals(networkId))).getSingleOrNull();
+    final mapped = await (select(upnpMappings)
+          ..where((m) => m.networkId.equals(networkId))
+          ..orderBy([(m) => OrderingTerm(expression: m.externalPort)]))
+        .get();
+    final dismissed = await (select(dismissedFindings)..where((f) => f.networkId.equals(networkId))).get();
+    return NetworkSecurity(
+      gateway: network?.gateway,
+      checkedAt: network?.securityCheckedAt,
+      upnpEnabled: network?.upnpEnabled ?? false,
+      mappings: [
+        for (final m in mapped)
+          PortMapping(
+            externalPort: m.externalPort,
+            protocol: m.protocol,
+            internalClient: m.internalClient,
+            internalPort: m.internalPort,
+            description: m.description,
+            enabled: m.enabled,
+            leaseDuration: m.leaseDuration,
+          ),
+      ],
+      dismissed: {for (final f in dismissed) f.findingKey: f.facts},
+    );
+  }
+
+  Future<void> dismissFinding(int networkId, String key, String facts) =>
+      into(dismissedFindings).insertOnConflictUpdate(DismissedFindingsCompanion.insert(
+        networkId: networkId,
+        findingKey: key,
+        facts: facts,
+        dismissedAt: DateTime.now(),
+      ));
+
+  Future<void> restoreFinding(int networkId, String key) =>
+      (delete(dismissedFindings)..where((f) => f.networkId.equals(networkId) & f.findingKey.equals(key))).go();
+
   /// How much the app keeps on this device.
   Future<({int networks, int devices})> usage() async {
     final n = await (selectOnly(networks)..addColumns([networks.id.count()])).getSingle();
@@ -296,6 +439,8 @@ class LocalStore extends _$LocalStore {
   /// such as onboarding and the permission prompt are kept.
   Future<void> clearInventory() => transaction(() async {
         await delete(devices).go();
+        await delete(upnpMappings).go();
+        await delete(dismissedFindings).go();
         await delete(networks).go();
         await delete(learnedLabels).go();
         await delete(communityLabels).go();
@@ -414,6 +559,9 @@ class LocalStore extends _$LocalStore {
         netbios: r.netbios,
         txt: r.txt == null ? const {} : PdDevice.parseTxt(r.txt!),
         location: r.location,
+        openPorts: {for (final p in (r.openPorts ?? '').split(',')) ?int.tryParse(p)},
+        httpProbes: HttpProbe.decodeList(r.httpProbes),
+        portsScannedAt: r.portsScannedAt,
         label: r.labelBrand == null && r.labelModel == null && r.labelOs == null
             ? null
             : DeviceLabel(brand: r.labelBrand, model: r.labelModel, os: r.labelOs),
@@ -443,5 +591,9 @@ class LocalStore extends _$LocalStore {
         labelBrand: Value(d.label?.brand),
         labelModel: Value(d.label?.model),
         labelOs: Value(d.label?.os),
+        // Absent, not null: a device never checked here keeps what's stored.
+        openPorts: d.portsScannedAt == null ? const Value.absent() : Value((d.openPorts.toList()..sort()).join(',')),
+        httpProbes: d.portsScannedAt == null ? const Value.absent() : Value(HttpProbe.encodeList(d.httpProbes)),
+        portsScannedAt: d.portsScannedAt == null ? const Value.absent() : Value(d.portsScannedAt),
       );
 }

@@ -10,9 +10,16 @@ import '../../agent/presentation/agent_screen.dart';
 import '../../device_details/presentation/inspector_screen.dart';
 import '../../port_scanner/presentation/port_scanner_screen.dart';
 import '../../scanner/application/scan_controller.dart';
+import '../../security/application/health.dart';
+import '../../security/presentation/health_screen.dart';
 
 /// The tools offered on the Tools tab.
 enum Tool {
+  health(
+    'Network Health',
+    Icons.health_and_safety_outlined,
+    'Check your devices and router for risky settings: Telnet, remote desktop, ports open to the internet.',
+  ),
   nodeInspect(
     'Node Inspect',
     Icons.memory_outlined,
@@ -52,6 +59,7 @@ class ToolsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(appThemeModeProvider);
     return switch (ref.watch(activeToolProvider)) {
+      Tool.health => const HealthTool(),
       Tool.nodeInspect => const NodeInspectTool(),
       Tool.portScanner => const PortScannerTool(),
       Tool.agent => const AgentScreen(),
@@ -68,6 +76,7 @@ class _ToolsHub extends ConsumerWidget {
     ref.watch(appThemeModeProvider);
     final scan = ref.watch(scanControllerProvider);
     final paired = ref.watch(myAgentsProvider).value?.length ?? 0;
+    final health = ref.watch(networkHealthProvider);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -79,6 +88,7 @@ class _ToolsHub extends ConsumerWidget {
           _ToolCard(
             tool: tool,
             status: switch (tool) {
+              Tool.health => health?.checkedAt == null ? 'not checked' : health!.counts.firstOrNull?.$2 ?? 'all clear',
               Tool.nodeInspect => '${scan.devices.length} devices',
               Tool.portScanner => 'ready',
               Tool.agent => paired == 0 ? 'not paired' : '$paired paired',

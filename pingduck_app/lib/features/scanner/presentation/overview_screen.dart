@@ -13,6 +13,7 @@ import '../../device_details/application/diagnostics_controller.dart';
 import '../../recognition/learned_labels.dart';
 import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
+import '../../security/presentation/health_card.dart';
 import '../../shell/app_shell.dart';
 import '../../subscription/presentation/paywall_screen.dart';
 import '../../tools/presentation/tools_screen.dart';
@@ -149,6 +150,8 @@ class OverviewScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _FailureBanner(failure: scan.failure),
               ],
+              const SizedBox(height: 16),
+              const HealthCard(),
               const SizedBox(height: 24),
               PdSectionHeader(
                 title: scan.networkTitle,
