@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ffi/scanner_bridge.dart';
-import '../../device_details/application/diagnostics_controller.dart';
 import '../../scanner/application/scan_controller.dart';
+import '../../security/domain/port_catalog.dart';
 import '../domain/port_scan_models.dart';
 
 enum PortScanStatus { idle, resolving, scanning, done, failed, cancelled }
@@ -130,12 +130,12 @@ class PortScannerController extends Notifier<PortScannerState> {
 
   List<int> resolvePortsToScan() {
     return switch (state.profile) {
-      PortScanProfile.quick => [for (final p in commonPorts) p.port],
+      PortScanProfile.quick => quickScanPorts,
       PortScanProfile.standard => standardTop100Ports,
       PortScanProfile.deep => [for (var i = 1; i <= 1024; i++) i],
       PortScanProfile.custom => state.customPorts.isNotEmpty
           ? state.customPorts
-          : [for (final p in commonPorts) p.port],
+          : quickScanPorts,
     };
   }
 

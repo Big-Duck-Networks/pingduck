@@ -1,0 +1,4 @@
+200
+Content-Type: text/html
+
+<html><head><script>window.location.href = "/ui/signin?next=%2F";</script></head></html>

@@ -11,17 +11,24 @@ import 'scan_quota.dart';
 /// The account's plan, as the server's `my_plan()` answers it (a row of the
 /// `plans` table). Billing never decides this on the device.
 class Plan {
-  const Plan({required this.code, required this.name, this.dailyScanLimit, this.maxMonitoredNetworks = 0});
+  const Plan({
+    required this.code,
+    required this.name,
+    this.dailyScanLimit,
+    this.maxMonitoredNetworks = 0,
+    this.securityChecks = false,
+  });
 
   factory Plan.fromRow(Map<String, dynamic> row) => Plan(
     code: row['code'] as String? ?? 'free',
     name: row['name'] as String? ?? 'Free',
     dailyScanLimit: (row['daily_scan_limit'] as num?)?.toInt(),
     maxMonitoredNetworks: (row['max_monitored_networks'] as num?)?.toInt() ?? 0,
+    securityChecks: row['security_checks'] == true,
   );
 
   static const free = Plan(code: 'free', name: 'Free', dailyScanLimit: 3);
-  static const premium = Plan(code: 'premium', name: 'Premium', maxMonitoredNetworks: 2);
+  static const premium = Plan(code: 'premium', name: 'Premium', maxMonitoredNetworks: 2, securityChecks: true);
 
   final String code;
   final String name;
@@ -29,6 +36,10 @@ class Plan {
   /// Null when scans are unlimited.
   final int? dailyScanLimit;
   final int maxMonitoredNetworks;
+
+  /// Full network health: how to fix, and marking findings as expected.
+  /// Every plan can run the check and see what it found.
+  final bool securityChecks;
 
   bool get isPaid => code != 'free';
 }

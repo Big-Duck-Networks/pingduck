@@ -1,4 +1,5 @@
 import '../../recognition/vendor_name.dart';
+import '../../security/domain/probes.dart';
 import 'device_label.dart';
 
 export 'device_label.dart';
@@ -51,6 +52,9 @@ class DiscoveredDevice {
     this.txt = const {},
     this.location,
     this.label,
+    this.openPorts = const {},
+    this.httpProbes = const [],
+    this.portsScannedAt,
   });
 
   /// RTT samples kept per device (one per scan) for the ledger sparkline.
@@ -100,6 +104,12 @@ class DiscoveredDevice {
   /// What the user says the device is (Node Inspect); never set by scans.
   final DeviceLabel? label;
 
+  /// Ports found open by the last network check, and what its web pages
+  /// said. A snapshot taken at [portsScannedAt]; null means never checked.
+  final Set<int> openPorts;
+  final List<HttpProbe> httpProbes;
+  final DateTime? portsScannedAt;
+
   /// Stable identity: MAC when known (survives DHCP changes), else IP.
   String get id => mac ?? ip;
 
@@ -132,7 +142,11 @@ class DiscoveredDevice {
 
   /// Merges a newer report for the same device, keeping known fields and the
   /// user's own name and notes.
-  DiscoveredDevice merge(DiscoveredDevice other) => DiscoveredDevice(
+  DiscoveredDevice merge(DiscoveredDevice other) {
+    // Ports are a snapshot: the newer check replaces the older one.
+    final checked = other.portsScannedAt;
+    final ports = checked != null && (portsScannedAt == null || checked.isAfter(portsScannedAt!)) ? other : this;
+    return DiscoveredDevice(
         ip: other.ip,
         mac: other.mac ?? mac,
         hostname: other.hostname ?? hostname,
@@ -155,7 +169,11 @@ class DiscoveredDevice {
         txt: other.txt.isEmpty ? txt : {...txt, ...other.txt},
         location: other.location ?? location,
         label: label ?? other.label,
+        openPorts: ports.openPorts,
+        httpProbes: ports.httpProbes,
+        portsScannedAt: ports.portsScannedAt,
       );
+  }
 
   /// A randomized-MAC placeholder loses to any real vendor name.
   static String? _better(String? old, String? fresh) {
@@ -177,6 +195,9 @@ class DiscoveredDevice {
     bool? isKnown,
     DeviceLabel? label,
     bool clearLabel = false,
+    Set<int>? openPorts,
+    List<HttpProbe>? httpProbes,
+    DateTime? portsScannedAt,
   }) =>
       DiscoveredDevice(
         ip: ip,
@@ -200,6 +221,9 @@ class DiscoveredDevice {
         txt: txt,
         location: location,
         label: clearLabel ? null : label ?? this.label,
+        openPorts: openPorts ?? this.openPorts,
+        httpProbes: httpProbes ?? this.httpProbes,
+        portsScannedAt: portsScannedAt ?? this.portsScannedAt,
       );
 
   /// Appends one RTT sample, dropping the oldest beyond [historyLength].

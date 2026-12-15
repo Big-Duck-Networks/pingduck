@@ -9,6 +9,7 @@ import 'package:pingduck_app/features/recognition/fingerprint.dart';
 import 'package:pingduck_app/features/recognition/shared_recognition.dart';
 import 'package:pingduck_app/features/scanner/application/scan_controller.dart';
 import 'package:pingduck_app/features/scanner/domain/discovered_device.dart';
+import 'package:pingduck_app/features/tools/presentation/tools_screen.dart';
 import 'package:pingduck_app/core/constants/app_version.dart';
 import 'package:pingduck_app/core/network/lan_connectivity.dart';
 import 'package:pingduck_app/core/theme/pingduck_theme.dart';
@@ -362,7 +363,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tools'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Homelab Agent'));
+    await tester.scrollUntilVisible(
+      find.text('Homelab Agent'),
+      200,
+      scrollable: find.descendant(of: find.byType(ToolsScreen), matching: find.byType(Scrollable)).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Homelab Agent'));
     await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import '../account/presentation/account_screen.dart';
 import '../networks/presentation/my_networks_screen.dart';
 import '../scanner/application/scan_controller.dart';
 import '../scanner/presentation/overview_screen.dart';
+import '../security/application/security_sweep.dart';
 import '../tools/presentation/tools_screen.dart';
 
 // Topology (lib/features/topology) is parked: the code is kept and tested, but
@@ -50,7 +51,12 @@ class AppShell extends ConsumerWidget {
       final was = prev?.value, now = next.value;
       if (was == null || now == null || was == now) return;
       final scanner = ref.read(scanControllerProvider.notifier);
-      now ? scanner.scan(automatic: true) : scanner.cancel();
+      if (now) {
+        scanner.scan(automatic: true);
+      } else {
+        scanner.cancel();
+        ref.read(securitySweepProvider.notifier).cancel();
+      }
     });
     final body = IndexedStack(
       key: ValueKey(isDark),
