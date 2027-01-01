@@ -1,3 +1,4 @@
+import '../../recognition/recognition.dart';
 import '../../recognition/rule_pack.dart';
 import 'discovered_device.dart';
 
@@ -37,10 +38,15 @@ enum DeviceKind {
 
   static DeviceKind of(DiscoveredDevice d, {String? gatewayIp}) {
     if (gatewayIp != null && d.ip == gatewayIp) return gateway;
+    DeviceKind? likelyKind;
     for (final m in RulePack.active.match(d)) {
       final k = m.set['kind'];
-      if (k != null) return DeviceKind.values.byName(k);
+      if (k == null) continue;
+      final parsed = DeviceKind.values.byName(k);
+      if (m.confidence != Confidence.likely) return parsed;
+      likelyKind ??= parsed;
     }
+    if (likelyKind != null) return likelyKind;
     final services = d.services.map((s) => s.toLowerCase()).toSet();
     final text = [d.hostname, d.model, d.vendor].whereType<String>().join(' ').toLowerCase();
     bool svc(String s) => services.any((x) => x.contains(s));

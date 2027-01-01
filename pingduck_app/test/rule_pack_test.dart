@@ -7,6 +7,7 @@ import 'package:pingduck_app/features/recognition/recognition.dart';
 import 'package:pingduck_app/features/recognition/rule_pack.dart';
 import 'package:pingduck_app/features/scanner/domain/device_kind.dart';
 import 'package:pingduck_app/features/scanner/domain/discovered_device.dart';
+import 'package:pingduck_app/features/security/domain/probes.dart';
 
 /// Devices as core 0.3 reported them on the test LAN (10.42.0.0/24), with
 /// names and identifiers scrubbed.
@@ -18,6 +19,8 @@ DiscoveredDevice device({
   List<String> services = const [],
   String? netbios,
   Map<String, String> txt = const {},
+  Set<int> openPorts = const {},
+  List<HttpProbe> httpProbes = const [],
   Set<DiscoverySource> sources = const {DiscoverySource.icmp},
 }) => DiscoveredDevice(
   ip: '10.42.0.9',
@@ -28,6 +31,8 @@ DiscoveredDevice device({
   services: services,
   netbios: netbios,
   txt: txt,
+  openPorts: openPorts,
+  httpProbes: httpProbes,
   sources: sources,
   isOnline: true,
 );
@@ -199,10 +204,29 @@ void main() {
     test('fields for later milestones parse but never match yet', () {
       final p = RulePack.parse(
         pack([
-          rule({'port': '^9100\$'}, {'kind': 'printer'}),
+          rule({'dhcp.vendor': '^android-dhcp-'}, {'os': 'Android'}),
         ]),
       );
       expect(p.match(device()), isEmpty);
+    });
+
+    test('open ports and HTTP probe fields match any value', () {
+      final p = RulePack.parse(
+        pack([
+          rule({'port': r'^9100$'}, {'kind': 'printer'}),
+          rule({'http.title': r'proxmox'}, {'brand': 'Proxmox'}, confidence: 'known'),
+          rule({'http.server': r'^microsoft-iis'}, {'os': 'Windows'}, confidence: 'known'),
+        ]),
+      );
+      expect(p.match(device(openPorts: {80, 9100})).single.set, {'kind': 'printer'});
+      expect(
+        p.match(device(httpProbes: const [HttpProbe(port: 8006, status: 200, title: 'pve - Proxmox Virtual Environment')])).single.set,
+        {'brand': 'Proxmox'},
+      );
+      expect(
+        p.match(device(httpProbes: const [HttpProbe(port: 80, status: 200, server: 'Microsoft-IIS/10.0')])).single.set,
+        {'os': 'Windows'},
+      );
     });
   });
 
@@ -292,6 +316,61 @@ void main() {
       final d = device(services: ['_hue._tcp']);
       expect(DeviceKind.of(d, gatewayIp: d.ip), DeviceKind.gateway);
     });
+
+    test('open ports: printer, iPhone lockdown, RDP, Synology DSM, Linux SSH', () {
+      expect(DeviceKind.of(device(openPorts: {9100})), DeviceKind.printer);
+
+      final iphone = device(vendor: 'Private (randomized MAC)', openPorts: {62078});
+      final ir = recognize(iphone);
+      expect(ir.brand, const Fact('Apple', Confidence.likely));
+      expect(ir.os?.name, 'iOS');
+      expect(DeviceKind.of(iphone), DeviceKind.mobile);
+
+      final win = recognize(device(openPorts: {3389}));
+      expect(win.os?.name, 'Windows');
+      expect(win.os?.isGuess, isTrue);
+
+      final syn = device(openPorts: {5000}, services: ['_workstation._tcp']);
+      final sr = recognize(syn);
+      expect(sr.brand, const Fact('Synology', Confidence.likely));
+      expect(sr.family, const Fact('DiskStation', Confidence.likely));
+      expect(DeviceKind.of(syn), DeviceKind.nas);
+
+      final linux = recognize(device(openPorts: {22}, ttl: 64));
+      expect(linux.os?.name, 'Linux');
+      expect(linux.os?.isGuess, isTrue);
+    });
+
+    test('HTTP title and Server header identify devices as known', () {
+      final pve = device(
+        openPorts: {8006, 32400},
+        httpProbes: const [HttpProbe(port: 8006, status: 200, title: 'pve - Proxmox Virtual Environment')],
+      );
+      final pr = recognize(pve);
+      expect(pr.brand, const Fact('Proxmox', Confidence.known));
+      expect(pr.os?.name, 'Proxmox VE');
+      expect(pr.os?.isGuess, isFalse);
+      expect(DeviceKind.of(pve), DeviceKind.nas, reason: 'known HTTP kind beats likely port kind');
+
+      final router = device(
+        httpProbes: const [HttpProbe(port: 80, status: 200, title: 'RouterOS router configuration page')],
+      );
+      expect(recognize(router).brand, const Fact('MikroTik', Confidence.known));
+      expect(recognize(router).os?.name, 'RouterOS');
+      expect(DeviceKind.of(router), DeviceKind.network);
+
+      final brother = device(
+        httpProbes: const [HttpProbe(port: 80, status: 200, server: 'Debut/1.20')],
+      );
+      expect(recognize(brother).brand, const Fact('Brother', Confidence.known));
+      expect(DeviceKind.of(brother), DeviceKind.printer);
+
+      final iis = device(
+        httpProbes: const [HttpProbe(port: 80, status: 200, server: 'Microsoft-IIS/10.0')],
+      );
+      expect(recognize(iis).os?.name, 'Windows');
+      expect(recognize(iis).os?.isGuess, isFalse);
+    });
   });
 
   test('the new signals do not change the fingerprint (learned labels stay)', () {
@@ -305,6 +384,8 @@ void main() {
       netbios: 'HP9AC242/WORKGROUP',
       txt: const {'ty': 'HP OfficeJet Pro 9010 series'},
       location: 'http://10.42.0.9:80/desc.xml',
+      openPorts: const {80, 9100},
+      httpProbes: const [HttpProbe(port: 80, status: 200, title: 'HP OfficeJet Pro', server: 'HP HTTP Server')],
     );
     expect(Fingerprint.of(after), Fingerprint.of(before));
   });

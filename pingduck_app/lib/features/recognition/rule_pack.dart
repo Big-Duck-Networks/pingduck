@@ -34,9 +34,8 @@ class RulePack {
   static const maxPattern = 200;
 
   /// Signal fields a rule's `when` can name. `txt:<key>` reads one mDNS TXT
-  /// key. `port`, `http.*` and `dhcp.*` are reserved for signals later
-  /// milestones collect, so packs can use them without a schema change; until
-  /// then they never match.
+  /// key. `dhcp.*` is reserved for signals Milestone 5 collects, so packs can
+  /// use them without a schema change; until then they never match.
   static const fields = {
     'vendor', 'hostname', 'model', 'server', 'service', 'netbios', 'ttl', //
     'port', 'http.title', 'http.server', 'dhcp.vendor', 'dhcp.params',
@@ -250,7 +249,8 @@ class SignalRule {
     return (set: out, confidence: confidence);
   }
 
-  /// The values of [field] on [d]. Services can be several; the rest one.
+  /// The values of [field] on [d]. Services, open ports and HTTP probes can be
+  /// several; the rest one.
   static Iterable<String> _values(DiscoveredDevice d, String field) {
     String? one;
     switch (field) {
@@ -268,6 +268,18 @@ class SignalRule {
         one = d.netbios;
       case 'ttl':
         one = Fingerprint.initialTtl(d.ttl)?.toString();
+      case 'port':
+        return [for (final p in d.openPorts) '$p'];
+      case 'http.title':
+        return [
+          for (final p in d.httpProbes)
+            if (p.title != null && p.title!.isNotEmpty) p.title!,
+        ];
+      case 'http.server':
+        return [
+          for (final p in d.httpProbes)
+            if (p.server != null && p.server!.isNotEmpty) p.server!,
+        ];
       default:
         if (field.startsWith('txt:')) one = d.txt[field.substring(4)];
     }
