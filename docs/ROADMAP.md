@@ -260,9 +260,9 @@ buffer beyond the holiday weeks, so any slip moves the launch.
 | 5 | Nov 9 – Nov 15 | Windows: installer on a clean VM, `pingduck://` links, code signing set up. CI/CD Phase 3 (signed Android builds as CI artifacts; Play uploads stay manual). | Every `main` push produces a signed AAB ready to upload |
 | 6–9 | Nov 16 – Dec 13 | Phase 5, built early (2026-10-12): RevenueCat webhook, billing service, paywall, Plan panel, legal pages. Since done: Play and RevenueCat setup, both functions deployed, a test purchase unlocking Premium through `play-rtdn`. Left: data safety. Spare time can pull Phase 8 forward. | **Phase 5 exit:** a test subscription unlocks Premium on the server |
 | 10–11 | Dec 14 – Dec 27 | Phase 8: security audit, copy pass, store listing and data safety, analytics. CI/CD release guard and `docs/RELEASING.md`. | Ready for a closed beta |
-| 12–15 | Dec 28 – Jan 24, 2027 | Android closed beta, fixes, performance and battery pass; dark mode if time allows. | Beta feedback handled |
-| 16 | Week of Jan 25, 2027 | **Android launch** (target). Publish `/agent` (Phase 8 TODO). | Live on Google Play |
-| After | From Feb 2027 | Phase 6 (network tools, about 2 weeks) as the first update; then Phase 7 (recognition and security, about 4–5 weeks); Google and Apple sign-in; **iOS**, about 4 weeks after the first iPhone run, which needs a Mac and Apple's multicast approval. | |
+| 12–17 | Dec 28 – Feb 7, 2027 | Android closed beta, fixes, performance and battery pass; dark mode if time allows. | Beta feedback handled |
+| 18 | Week of Feb 8, 2027 | **Android launch** (target). Publish `/agent` (Phase 8 TODO). | Live on Google Play |
+| After | From Feb 15, 2027 | Phase 6 (network tools, about 2 weeks) as the first update; then Phase 7 (recognition and security, about 4–5 weeks); Google and Apple sign-in; **iOS**, about 4 weeks after the first iPhone run, which needs a Mac and Apple's multicast approval. | |
 
 ## Suggested next steps
 
