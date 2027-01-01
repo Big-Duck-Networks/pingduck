@@ -7,6 +7,9 @@ name: app
 # kept as an artifact (versionCode = commit count) for manual Play uploads.
 
 on:
+  # Every PR, so "app ci" always reports; the changes job skips the
+  # real work when none of the paths for this component changed.
+  pull_request:
   workflow_dispatch:
 
 permissions:
