@@ -7,6 +7,9 @@ name: agent
 # release-agent.yml, which re-tags one of these images.
 
 on:
+  # Every PR, so "agent ci" always reports; the changes job skips the
+  # real work when none of the paths for this component changed.
+  pull_request:
   workflow_dispatch:
 
 permissions:

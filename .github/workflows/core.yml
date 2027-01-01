@@ -5,6 +5,9 @@ name: core
 # comment names the release, and Dependabot keeps both current.
 
 on:
+  # Every PR, so "core ci" always reports; the changes job skips the
+  # real work when none of the paths for this component changed.
+  pull_request:
   workflow_dispatch:
 
 permissions:
