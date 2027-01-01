@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pingduck_app/features/scanner/domain/discovered_device.dart';
 import 'package:pingduck_app/features/scanner/domain/remote_device.dart';
+import 'package:pingduck_app/features/security/domain/probes.dart';
 import 'package:pingduck_app/services/local_storage.dart';
 
 import 'fakes.dart';
@@ -209,5 +210,59 @@ void main() {
     await reopened.cacheCommunity({'hit': const DeviceLabel(brand: 'HP'), 'miss': null}, now);
     expect(await reopened.cachedCommunityLabels(), {'hit': const DeviceLabel(brand: 'HP')});
     expect(await reopened.communityAskedSince(now.subtract(const Duration(days: 7))), {'hit', 'miss'});
+  });
+
+  test('a v8 cache gains the network check tables, and they round-trip', () async {
+    final dir = await Directory.systemTemp.createTemp('pingduck_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/pingduck.sqlite');
+
+    final v8 = LocalStore(NativeDatabase(file));
+    final n = await v8.networkFor(key: 'k', cidr: '10.42.0.0/24', gateway: '10.42.0.1');
+    await v8.saveDevices(n, [const DiscoveredDevice(ip: '10.42.0.5', hostname: 'nas')]);
+    for (final c in ['open_ports', 'http_probes', 'ports_scanned_at']) {
+      await v8.customStatement('ALTER TABLE devices DROP COLUMN $c');
+    }
+    for (final c in ['security_checked_at', 'upnp_enabled']) {
+      await v8.customStatement('ALTER TABLE networks DROP COLUMN $c');
+    }
+    await v8.customStatement('DROP TABLE upnp_mappings');
+    await v8.customStatement('DROP TABLE dismissed_findings');
+    await v8.customStatement('PRAGMA user_version = 8');
+    await v8.close();
+
+    final reopened = LocalStore(NativeDatabase(file));
+    addTearDown(reopened.close);
+    final before = (await reopened.devicesOf(n)).single;
+    expect(before.hostname, 'nas');
+    expect(before.openPorts, isEmpty);
+    expect(before.portsScannedAt, isNull);
+    expect((await reopened.securityOf(n)).checkedAt, isNull);
+
+    final at = DateTime(2026, 12, 14, 9, 30);
+    await reopened.savePorts(n, '10.42.0.5', {443, 22}, const [HttpProbe(port: 443, status: 200, title: 'DSM')], at);
+    await reopened.finishSecurityCheck(n, at, upnpEnabled: true, mappings: const [
+      PortMapping(externalPort: 8443, protocol: 'TCP', internalClient: '10.42.0.5', internalPort: 443),
+    ]);
+    await reopened.dismissFinding(n, 'upnp:TCP:8443', '10.42.0.5:443');
+
+    final d = (await reopened.devicesOf(n)).single;
+    expect(d.openPorts, {22, 443});
+    expect(d.portsScannedAt, at);
+    expect(d.httpProbes.single.title, 'DSM');
+    var security = await reopened.securityOf(n);
+    expect((security.gateway, security.checkedAt, security.upnpEnabled), ('10.42.0.1', at, true));
+    expect(security.mappings.single.internalPort, 443);
+    expect(security.dismissed, {'upnp:TCP:8443': '10.42.0.5:443'});
+
+    await reopened.restoreFinding(n, 'upnp:TCP:8443');
+    expect((await reopened.securityOf(n)).dismissed, isEmpty);
+
+    // Forgetting the network takes its check results with it.
+    await reopened.dismissFinding(n, 'upnp-enabled', 'on');
+    await reopened.forgetNetwork(n);
+    security = await reopened.securityOf(n);
+    expect(security.mappings, isEmpty);
+    expect(security.dismissed, isEmpty);
   });
 }

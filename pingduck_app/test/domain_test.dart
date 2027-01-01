@@ -6,6 +6,7 @@ import 'package:pingduck_app/features/scanner/domain/device_kind.dart';
 import 'package:pingduck_app/features/scanner/domain/discovered_device.dart';
 import 'package:pingduck_app/features/scanner/presentation/overview_screen.dart';
 import 'package:pingduck_app/features/scanner/presentation/radar_scope.dart';
+import 'package:pingduck_app/features/security/domain/port_catalog.dart';
 
 import 'fakes.dart';
 
@@ -116,7 +117,7 @@ void main() {
       var s = c.read(diagnosticsProvider('10.42.0.5'));
       expect(s.portScan, PortScanState.done);
       expect(s.openPorts, {22, 445, 3389});  // 8000 is not a quick-scan port
-      expect(bridge.probedPorts!.length, commonPorts.length);
+      expect(bridge.probedPorts!.length, quickScanPorts.length);
 
       await ctrl.scanPorts(deep: true);
       expect(bridge.probedPorts!.length, 1024);

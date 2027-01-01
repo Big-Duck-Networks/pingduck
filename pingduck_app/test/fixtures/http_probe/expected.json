@@ -1,0 +1,8 @@
+{
+  "admin_no_login": {"status": 200, "server": "lighttpd/1.4.59", "authHeader": false, "title": "Camera & Settings", "hasPasswordField": false, "redirectedToLogin": false},
+  "login_form": {"status": 200, "server": "nginx", "authHeader": false, "title": "Router", "hasPasswordField": true, "redirectedToLogin": false},
+  "basic_auth": {"status": 401, "server": "thttpd", "authHeader": true, "title": "401 Unauthorized", "hasPasswordField": false, "redirectedToLogin": false},
+  "meta_refresh_login": {"status": 200, "server": null, "authHeader": false, "title": null, "hasPasswordField": false, "redirectedToLogin": true},
+  "script_login": {"status": 200, "server": null, "authHeader": false, "title": null, "hasPasswordField": false, "redirectedToLogin": true},
+  "plain_text": {"status": 200, "server": null, "authHeader": false, "title": null, "hasPasswordField": false, "redirectedToLogin": false}
+}

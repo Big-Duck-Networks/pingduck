@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../../device_details/application/diagnostics_controller.dart';
+import '../../security/domain/port_catalog.dart';
 
 /// Preset or custom port ranges for scanning.
 enum PortScanProfile {
@@ -27,50 +27,8 @@ const standardTop100Ports = [
   9999, 10000, 27017, 27018, 50000, 50070
 ];
 
-/// Extra known ports not present in [commonPorts] for rich descriptions.
-const extraKnownPorts = [
-  PortInfo(20, 'FTP-Data', risk: 'Plaintext data channel'),
-  PortInfo(25, 'SMTP', risk: 'Mail server; check authentication'),
-  PortInfo(67, 'DHCP Server'),
-  PortInfo(68, 'DHCP Client'),
-  PortInfo(110, 'POP3', risk: 'Plaintext mail retrieval'),
-  PortInfo(123, 'NTP'),
-  PortInfo(135, 'RPC Endpoint', risk: 'Windows RPC; often targeted by exploits'),
-  PortInfo(143, 'IMAP', risk: 'Plaintext mail access'),
-  PortInfo(161, 'SNMP', risk: 'Check for default public community strings'),
-  PortInfo(465, 'SMTPS'),
-  PortInfo(587, 'Submission (SMTP)'),
-  PortInfo(993, 'IMAPS'),
-  PortInfo(995, 'POP3S'),
-  PortInfo(1194, 'OpenVPN'),
-  PortInfo(1433, 'MS-SQL', risk: 'Database server exposed'),
-  PortInfo(1521, 'Oracle DB', risk: 'Database server exposed'),
-  PortInfo(2049, 'NFS', risk: 'Network filesystem; ensure host access controls'),
-  PortInfo(3000, 'Node/Dev Web'),
-  PortInfo(3306, 'MySQL', risk: 'Database server exposed'),
-  PortInfo(5432, 'PostgreSQL', risk: 'Database server exposed'),
-  PortInfo(5672, 'RabbitMQ'),
-  PortInfo(6379, 'Redis', risk: 'Often unauthenticated by default'),
-  PortInfo(8000, 'HTTP-Dev'),
-  PortInfo(8123, 'Home Assistant'),
-  PortInfo(8888, 'Jupyter/Admin'),
-  PortInfo(9000, 'SonarQube / Portainer'),
-  PortInfo(9200, 'Elasticsearch', risk: 'Ensure cluster authentication is active'),
-  PortInfo(27017, 'MongoDB', risk: 'Database server exposed; check auth'),
-];
-
 /// Returns metadata and risk annotations for [port].
-PortInfo lookupPortDetails(int port) {
-  // Check core common ports first
-  for (final p in commonPorts) {
-    if (p.port == port) return p;
-  }
-  // Check extra known ports
-  for (final p in extraKnownPorts) {
-    if (p.port == port) return p;
-  }
-  return PortInfo(port, 'TCP');
-}
+PortInfo lookupPortDetails(int port) => portInfo(port);
 
 /// Normalizes and cleans raw host input (stripping protocol, trailing paths, or ports).
 String cleanHostInput(String raw) {

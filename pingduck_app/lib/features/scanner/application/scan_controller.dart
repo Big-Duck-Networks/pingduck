@@ -14,6 +14,7 @@ import '../../recognition/fingerprint.dart';
 import '../../recognition/learned_labels.dart';
 import '../../recognition/rule_pack_updater.dart';
 import '../../recognition/shared_recognition.dart';
+import '../../security/domain/probes.dart';
 import '../domain/device_kind.dart';
 import '../domain/discovered_device.dart';
 
@@ -291,6 +292,14 @@ class ScanController extends Notifier<ScanState> {
     }
     state = state.copyWith(devices: devices);
     lookupShared();
+  }
+
+  /// Shows what a network check just found on a device (already stored).
+  void applyPorts(int networkId, String ip, Set<int> open, List<HttpProbe> probes, DateTime at) {
+    final d = state.networkId == networkId ? state.devices[ip] : null;
+    if (d == null) return;
+    final checked = d.copyWith(openPorts: open, httpProbes: probes, portsScannedAt: at);
+    state = state.copyWith(devices: {...state.devices, ip: checked});
   }
 
   /// Asks the shared database about the devices on screen, in the background.

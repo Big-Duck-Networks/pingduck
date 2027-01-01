@@ -82,6 +82,32 @@ class $NetworksTable extends Networks with TableInfo<$NetworksTable, Network> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _securityCheckedAtMeta = const VerificationMeta(
+    'securityCheckedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> securityCheckedAt =
+      GeneratedColumn<DateTime>(
+        'security_checked_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _upnpEnabledMeta = const VerificationMeta(
+    'upnpEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> upnpEnabled = GeneratedColumn<bool>(
+    'upnp_enabled',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("upnp_enabled" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -91,6 +117,8 @@ class $NetworksTable extends Networks with TableInfo<$NetworksTable, Network> {
     lastScanAt,
     ssid,
     remoteId,
+    securityCheckedAt,
+    upnpEnabled,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -150,6 +178,24 @@ class $NetworksTable extends Networks with TableInfo<$NetworksTable, Network> {
         remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
       );
     }
+    if (data.containsKey('security_checked_at')) {
+      context.handle(
+        _securityCheckedAtMeta,
+        securityCheckedAt.isAcceptableOrUnknown(
+          data['security_checked_at']!,
+          _securityCheckedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('upnp_enabled')) {
+      context.handle(
+        _upnpEnabledMeta,
+        upnpEnabled.isAcceptableOrUnknown(
+          data['upnp_enabled']!,
+          _upnpEnabledMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -187,6 +233,14 @@ class $NetworksTable extends Networks with TableInfo<$NetworksTable, Network> {
         DriftSqlType.string,
         data['${effectivePrefix}remote_id'],
       ),
+      securityCheckedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}security_checked_at'],
+      ),
+      upnpEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}upnp_enabled'],
+      ),
     );
   }
 
@@ -209,6 +263,11 @@ class Network extends DataClass implements Insertable<Network> {
   /// Supabase `networks.id`, set when the person adds a monitoring unit on
   /// this network. Nothing about a network leaves the phone before that.
   final String? remoteId;
+
+  /// When the last complete network check started, and whether the router
+  /// answered it as a UPnP gateway.
+  final DateTime? securityCheckedAt;
+  final bool? upnpEnabled;
   const Network({
     required this.id,
     required this.key,
@@ -217,6 +276,8 @@ class Network extends DataClass implements Insertable<Network> {
     this.lastScanAt,
     this.ssid,
     this.remoteId,
+    this.securityCheckedAt,
+    this.upnpEnabled,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -236,6 +297,12 @@ class Network extends DataClass implements Insertable<Network> {
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
     }
+    if (!nullToAbsent || securityCheckedAt != null) {
+      map['security_checked_at'] = Variable<DateTime>(securityCheckedAt);
+    }
+    if (!nullToAbsent || upnpEnabled != null) {
+      map['upnp_enabled'] = Variable<bool>(upnpEnabled);
+    }
     return map;
   }
 
@@ -254,6 +321,12 @@ class Network extends DataClass implements Insertable<Network> {
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteId),
+      securityCheckedAt: securityCheckedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(securityCheckedAt),
+      upnpEnabled: upnpEnabled == null && nullToAbsent
+          ? const Value.absent()
+          : Value(upnpEnabled),
     );
   }
 
@@ -270,6 +343,10 @@ class Network extends DataClass implements Insertable<Network> {
       lastScanAt: serializer.fromJson<DateTime?>(json['lastScanAt']),
       ssid: serializer.fromJson<String?>(json['ssid']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
+      securityCheckedAt: serializer.fromJson<DateTime?>(
+        json['securityCheckedAt'],
+      ),
+      upnpEnabled: serializer.fromJson<bool?>(json['upnpEnabled']),
     );
   }
   @override
@@ -283,6 +360,8 @@ class Network extends DataClass implements Insertable<Network> {
       'lastScanAt': serializer.toJson<DateTime?>(lastScanAt),
       'ssid': serializer.toJson<String?>(ssid),
       'remoteId': serializer.toJson<String?>(remoteId),
+      'securityCheckedAt': serializer.toJson<DateTime?>(securityCheckedAt),
+      'upnpEnabled': serializer.toJson<bool?>(upnpEnabled),
     };
   }
 
@@ -294,6 +373,8 @@ class Network extends DataClass implements Insertable<Network> {
     Value<DateTime?> lastScanAt = const Value.absent(),
     Value<String?> ssid = const Value.absent(),
     Value<String?> remoteId = const Value.absent(),
+    Value<DateTime?> securityCheckedAt = const Value.absent(),
+    Value<bool?> upnpEnabled = const Value.absent(),
   }) => Network(
     id: id ?? this.id,
     key: key ?? this.key,
@@ -302,6 +383,10 @@ class Network extends DataClass implements Insertable<Network> {
     lastScanAt: lastScanAt.present ? lastScanAt.value : this.lastScanAt,
     ssid: ssid.present ? ssid.value : this.ssid,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    securityCheckedAt: securityCheckedAt.present
+        ? securityCheckedAt.value
+        : this.securityCheckedAt,
+    upnpEnabled: upnpEnabled.present ? upnpEnabled.value : this.upnpEnabled,
   );
   Network copyWithCompanion(NetworksCompanion data) {
     return Network(
@@ -314,6 +399,12 @@ class Network extends DataClass implements Insertable<Network> {
           : this.lastScanAt,
       ssid: data.ssid.present ? data.ssid.value : this.ssid,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      securityCheckedAt: data.securityCheckedAt.present
+          ? data.securityCheckedAt.value
+          : this.securityCheckedAt,
+      upnpEnabled: data.upnpEnabled.present
+          ? data.upnpEnabled.value
+          : this.upnpEnabled,
     );
   }
 
@@ -326,14 +417,25 @@ class Network extends DataClass implements Insertable<Network> {
           ..write('gateway: $gateway, ')
           ..write('lastScanAt: $lastScanAt, ')
           ..write('ssid: $ssid, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('securityCheckedAt: $securityCheckedAt, ')
+          ..write('upnpEnabled: $upnpEnabled')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, key, cidr, gateway, lastScanAt, ssid, remoteId);
+  int get hashCode => Object.hash(
+    id,
+    key,
+    cidr,
+    gateway,
+    lastScanAt,
+    ssid,
+    remoteId,
+    securityCheckedAt,
+    upnpEnabled,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -344,7 +446,9 @@ class Network extends DataClass implements Insertable<Network> {
           other.gateway == this.gateway &&
           other.lastScanAt == this.lastScanAt &&
           other.ssid == this.ssid &&
-          other.remoteId == this.remoteId);
+          other.remoteId == this.remoteId &&
+          other.securityCheckedAt == this.securityCheckedAt &&
+          other.upnpEnabled == this.upnpEnabled);
 }
 
 class NetworksCompanion extends UpdateCompanion<Network> {
@@ -355,6 +459,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
   final Value<DateTime?> lastScanAt;
   final Value<String?> ssid;
   final Value<String?> remoteId;
+  final Value<DateTime?> securityCheckedAt;
+  final Value<bool?> upnpEnabled;
   const NetworksCompanion({
     this.id = const Value.absent(),
     this.key = const Value.absent(),
@@ -363,6 +469,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
     this.lastScanAt = const Value.absent(),
     this.ssid = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.securityCheckedAt = const Value.absent(),
+    this.upnpEnabled = const Value.absent(),
   });
   NetworksCompanion.insert({
     this.id = const Value.absent(),
@@ -372,6 +480,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
     this.lastScanAt = const Value.absent(),
     this.ssid = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.securityCheckedAt = const Value.absent(),
+    this.upnpEnabled = const Value.absent(),
   }) : key = Value(key),
        cidr = Value(cidr);
   static Insertable<Network> custom({
@@ -382,6 +492,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
     Expression<DateTime>? lastScanAt,
     Expression<String>? ssid,
     Expression<String>? remoteId,
+    Expression<DateTime>? securityCheckedAt,
+    Expression<bool>? upnpEnabled,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -391,6 +503,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
       if (lastScanAt != null) 'last_scan_at': lastScanAt,
       if (ssid != null) 'ssid': ssid,
       if (remoteId != null) 'remote_id': remoteId,
+      if (securityCheckedAt != null) 'security_checked_at': securityCheckedAt,
+      if (upnpEnabled != null) 'upnp_enabled': upnpEnabled,
     });
   }
 
@@ -402,6 +516,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
     Value<DateTime?>? lastScanAt,
     Value<String?>? ssid,
     Value<String?>? remoteId,
+    Value<DateTime?>? securityCheckedAt,
+    Value<bool?>? upnpEnabled,
   }) {
     return NetworksCompanion(
       id: id ?? this.id,
@@ -411,6 +527,8 @@ class NetworksCompanion extends UpdateCompanion<Network> {
       lastScanAt: lastScanAt ?? this.lastScanAt,
       ssid: ssid ?? this.ssid,
       remoteId: remoteId ?? this.remoteId,
+      securityCheckedAt: securityCheckedAt ?? this.securityCheckedAt,
+      upnpEnabled: upnpEnabled ?? this.upnpEnabled,
     );
   }
 
@@ -438,6 +556,12 @@ class NetworksCompanion extends UpdateCompanion<Network> {
     if (remoteId.present) {
       map['remote_id'] = Variable<String>(remoteId.value);
     }
+    if (securityCheckedAt.present) {
+      map['security_checked_at'] = Variable<DateTime>(securityCheckedAt.value);
+    }
+    if (upnpEnabled.present) {
+      map['upnp_enabled'] = Variable<bool>(upnpEnabled.value);
+    }
     return map;
   }
 
@@ -450,7 +574,9 @@ class NetworksCompanion extends UpdateCompanion<Network> {
           ..write('gateway: $gateway, ')
           ..write('lastScanAt: $lastScanAt, ')
           ..write('ssid: $ssid, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('securityCheckedAt: $securityCheckedAt, ')
+          ..write('upnpEnabled: $upnpEnabled')
           ..write(')'))
         .toString();
   }
@@ -708,6 +834,40 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _openPortsMeta = const VerificationMeta(
+    'openPorts',
+  );
+  @override
+  late final GeneratedColumn<String> openPorts = GeneratedColumn<String>(
+    'open_ports',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _httpProbesMeta = const VerificationMeta(
+    'httpProbes',
+  );
+  @override
+  late final GeneratedColumn<String> httpProbes = GeneratedColumn<String>(
+    'http_probes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _portsScannedAtMeta = const VerificationMeta(
+    'portsScannedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> portsScannedAt =
+      GeneratedColumn<DateTime>(
+        'ports_scanned_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     networkId,
@@ -733,6 +893,9 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     labelBrand,
     labelModel,
     labelOs,
+    openPorts,
+    httpProbes,
+    portsScannedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -885,6 +1048,27 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         labelOs.isAcceptableOrUnknown(data['label_os']!, _labelOsMeta),
       );
     }
+    if (data.containsKey('open_ports')) {
+      context.handle(
+        _openPortsMeta,
+        openPorts.isAcceptableOrUnknown(data['open_ports']!, _openPortsMeta),
+      );
+    }
+    if (data.containsKey('http_probes')) {
+      context.handle(
+        _httpProbesMeta,
+        httpProbes.isAcceptableOrUnknown(data['http_probes']!, _httpProbesMeta),
+      );
+    }
+    if (data.containsKey('ports_scanned_at')) {
+      context.handle(
+        _portsScannedAtMeta,
+        portsScannedAt.isAcceptableOrUnknown(
+          data['ports_scanned_at']!,
+          _portsScannedAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -986,6 +1170,18 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         DriftSqlType.string,
         data['${effectivePrefix}label_os'],
       ),
+      openPorts: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}open_ports'],
+      ),
+      httpProbes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}http_probes'],
+      ),
+      portsScannedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ports_scanned_at'],
+      ),
     );
   }
 
@@ -1028,6 +1224,12 @@ class Device extends DataClass implements Insertable<Device> {
   final String? labelBrand;
   final String? labelModel;
   final String? labelOs;
+
+  /// The last network check: open ports as CSV, the web pages on them as
+  /// JSON (HttpProbe), and when it ran.
+  final String? openPorts;
+  final String? httpProbes;
+  final DateTime? portsScannedAt;
   const Device({
     required this.networkId,
     required this.ip,
@@ -1052,6 +1254,9 @@ class Device extends DataClass implements Insertable<Device> {
     this.labelBrand,
     this.labelModel,
     this.labelOs,
+    this.openPorts,
+    this.httpProbes,
+    this.portsScannedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1113,6 +1318,15 @@ class Device extends DataClass implements Insertable<Device> {
     if (!nullToAbsent || labelOs != null) {
       map['label_os'] = Variable<String>(labelOs);
     }
+    if (!nullToAbsent || openPorts != null) {
+      map['open_ports'] = Variable<String>(openPorts);
+    }
+    if (!nullToAbsent || httpProbes != null) {
+      map['http_probes'] = Variable<String>(httpProbes);
+    }
+    if (!nullToAbsent || portsScannedAt != null) {
+      map['ports_scanned_at'] = Variable<DateTime>(portsScannedAt);
+    }
     return map;
   }
 
@@ -1169,6 +1383,15 @@ class Device extends DataClass implements Insertable<Device> {
       labelOs: labelOs == null && nullToAbsent
           ? const Value.absent()
           : Value(labelOs),
+      openPorts: openPorts == null && nullToAbsent
+          ? const Value.absent()
+          : Value(openPorts),
+      httpProbes: httpProbes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(httpProbes),
+      portsScannedAt: portsScannedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(portsScannedAt),
     );
   }
 
@@ -1201,6 +1424,9 @@ class Device extends DataClass implements Insertable<Device> {
       labelBrand: serializer.fromJson<String?>(json['labelBrand']),
       labelModel: serializer.fromJson<String?>(json['labelModel']),
       labelOs: serializer.fromJson<String?>(json['labelOs']),
+      openPorts: serializer.fromJson<String?>(json['openPorts']),
+      httpProbes: serializer.fromJson<String?>(json['httpProbes']),
+      portsScannedAt: serializer.fromJson<DateTime?>(json['portsScannedAt']),
     );
   }
   @override
@@ -1230,6 +1456,9 @@ class Device extends DataClass implements Insertable<Device> {
       'labelBrand': serializer.toJson<String?>(labelBrand),
       'labelModel': serializer.toJson<String?>(labelModel),
       'labelOs': serializer.toJson<String?>(labelOs),
+      'openPorts': serializer.toJson<String?>(openPorts),
+      'httpProbes': serializer.toJson<String?>(httpProbes),
+      'portsScannedAt': serializer.toJson<DateTime?>(portsScannedAt),
     };
   }
 
@@ -1257,6 +1486,9 @@ class Device extends DataClass implements Insertable<Device> {
     Value<String?> labelBrand = const Value.absent(),
     Value<String?> labelModel = const Value.absent(),
     Value<String?> labelOs = const Value.absent(),
+    Value<String?> openPorts = const Value.absent(),
+    Value<String?> httpProbes = const Value.absent(),
+    Value<DateTime?> portsScannedAt = const Value.absent(),
   }) => Device(
     networkId: networkId ?? this.networkId,
     ip: ip ?? this.ip,
@@ -1281,6 +1513,11 @@ class Device extends DataClass implements Insertable<Device> {
     labelBrand: labelBrand.present ? labelBrand.value : this.labelBrand,
     labelModel: labelModel.present ? labelModel.value : this.labelModel,
     labelOs: labelOs.present ? labelOs.value : this.labelOs,
+    openPorts: openPorts.present ? openPorts.value : this.openPorts,
+    httpProbes: httpProbes.present ? httpProbes.value : this.httpProbes,
+    portsScannedAt: portsScannedAt.present
+        ? portsScannedAt.value
+        : this.portsScannedAt,
   );
   Device copyWithCompanion(DevicesCompanion data) {
     return Device(
@@ -1315,6 +1552,13 @@ class Device extends DataClass implements Insertable<Device> {
           ? data.labelModel.value
           : this.labelModel,
       labelOs: data.labelOs.present ? data.labelOs.value : this.labelOs,
+      openPorts: data.openPorts.present ? data.openPorts.value : this.openPorts,
+      httpProbes: data.httpProbes.present
+          ? data.httpProbes.value
+          : this.httpProbes,
+      portsScannedAt: data.portsScannedAt.present
+          ? data.portsScannedAt.value
+          : this.portsScannedAt,
     );
   }
 
@@ -1343,7 +1587,10 @@ class Device extends DataClass implements Insertable<Device> {
           ..write('location: $location, ')
           ..write('labelBrand: $labelBrand, ')
           ..write('labelModel: $labelModel, ')
-          ..write('labelOs: $labelOs')
+          ..write('labelOs: $labelOs, ')
+          ..write('openPorts: $openPorts, ')
+          ..write('httpProbes: $httpProbes, ')
+          ..write('portsScannedAt: $portsScannedAt')
           ..write(')'))
         .toString();
   }
@@ -1373,6 +1620,9 @@ class Device extends DataClass implements Insertable<Device> {
     labelBrand,
     labelModel,
     labelOs,
+    openPorts,
+    httpProbes,
+    portsScannedAt,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1400,7 +1650,10 @@ class Device extends DataClass implements Insertable<Device> {
           other.location == this.location &&
           other.labelBrand == this.labelBrand &&
           other.labelModel == this.labelModel &&
-          other.labelOs == this.labelOs);
+          other.labelOs == this.labelOs &&
+          other.openPorts == this.openPorts &&
+          other.httpProbes == this.httpProbes &&
+          other.portsScannedAt == this.portsScannedAt);
 }
 
 class DevicesCompanion extends UpdateCompanion<Device> {
@@ -1427,6 +1680,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
   final Value<String?> labelBrand;
   final Value<String?> labelModel;
   final Value<String?> labelOs;
+  final Value<String?> openPorts;
+  final Value<String?> httpProbes;
+  final Value<DateTime?> portsScannedAt;
   final Value<int> rowid;
   const DevicesCompanion({
     this.networkId = const Value.absent(),
@@ -1452,6 +1708,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.labelBrand = const Value.absent(),
     this.labelModel = const Value.absent(),
     this.labelOs = const Value.absent(),
+    this.openPorts = const Value.absent(),
+    this.httpProbes = const Value.absent(),
+    this.portsScannedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DevicesCompanion.insert({
@@ -1478,6 +1737,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.labelBrand = const Value.absent(),
     this.labelModel = const Value.absent(),
     this.labelOs = const Value.absent(),
+    this.openPorts = const Value.absent(),
+    this.httpProbes = const Value.absent(),
+    this.portsScannedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : networkId = Value(networkId),
        ip = Value(ip);
@@ -1505,6 +1767,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Expression<String>? labelBrand,
     Expression<String>? labelModel,
     Expression<String>? labelOs,
+    Expression<String>? openPorts,
+    Expression<String>? httpProbes,
+    Expression<DateTime>? portsScannedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1531,6 +1796,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       if (labelBrand != null) 'label_brand': labelBrand,
       if (labelModel != null) 'label_model': labelModel,
       if (labelOs != null) 'label_os': labelOs,
+      if (openPorts != null) 'open_ports': openPorts,
+      if (httpProbes != null) 'http_probes': httpProbes,
+      if (portsScannedAt != null) 'ports_scanned_at': portsScannedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1559,6 +1827,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Value<String?>? labelBrand,
     Value<String?>? labelModel,
     Value<String?>? labelOs,
+    Value<String?>? openPorts,
+    Value<String?>? httpProbes,
+    Value<DateTime?>? portsScannedAt,
     Value<int>? rowid,
   }) {
     return DevicesCompanion(
@@ -1585,6 +1856,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       labelBrand: labelBrand ?? this.labelBrand,
       labelModel: labelModel ?? this.labelModel,
       labelOs: labelOs ?? this.labelOs,
+      openPorts: openPorts ?? this.openPorts,
+      httpProbes: httpProbes ?? this.httpProbes,
+      portsScannedAt: portsScannedAt ?? this.portsScannedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1661,6 +1935,15 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     if (labelOs.present) {
       map['label_os'] = Variable<String>(labelOs.value);
     }
+    if (openPorts.present) {
+      map['open_ports'] = Variable<String>(openPorts.value);
+    }
+    if (httpProbes.present) {
+      map['http_probes'] = Variable<String>(httpProbes.value);
+    }
+    if (portsScannedAt.present) {
+      map['ports_scanned_at'] = Variable<DateTime>(portsScannedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1693,6 +1976,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
           ..write('labelBrand: $labelBrand, ')
           ..write('labelModel: $labelModel, ')
           ..write('labelOs: $labelOs, ')
+          ..write('openPorts: $openPorts, ')
+          ..write('httpProbes: $httpProbes, ')
+          ..write('portsScannedAt: $portsScannedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2632,6 +2918,883 @@ class CommunityLabelsCompanion extends UpdateCompanion<CommunityLabel> {
   }
 }
 
+class $UpnpMappingsTable extends UpnpMappings
+    with TableInfo<$UpnpMappingsTable, UpnpMapping> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UpnpMappingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _networkIdMeta = const VerificationMeta(
+    'networkId',
+  );
+  @override
+  late final GeneratedColumn<int> networkId = GeneratedColumn<int>(
+    'network_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES networks (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _protocolMeta = const VerificationMeta(
+    'protocol',
+  );
+  @override
+  late final GeneratedColumn<String> protocol = GeneratedColumn<String>(
+    'protocol',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _externalPortMeta = const VerificationMeta(
+    'externalPort',
+  );
+  @override
+  late final GeneratedColumn<int> externalPort = GeneratedColumn<int>(
+    'external_port',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _internalClientMeta = const VerificationMeta(
+    'internalClient',
+  );
+  @override
+  late final GeneratedColumn<String> internalClient = GeneratedColumn<String>(
+    'internal_client',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _internalPortMeta = const VerificationMeta(
+    'internalPort',
+  );
+  @override
+  late final GeneratedColumn<int> internalPort = GeneratedColumn<int>(
+    'internal_port',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _leaseDurationMeta = const VerificationMeta(
+    'leaseDuration',
+  );
+  @override
+  late final GeneratedColumn<int> leaseDuration = GeneratedColumn<int>(
+    'lease_duration',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    networkId,
+    protocol,
+    externalPort,
+    internalClient,
+    internalPort,
+    description,
+    enabled,
+    leaseDuration,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'upnp_mappings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UpnpMapping> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('network_id')) {
+      context.handle(
+        _networkIdMeta,
+        networkId.isAcceptableOrUnknown(data['network_id']!, _networkIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_networkIdMeta);
+    }
+    if (data.containsKey('protocol')) {
+      context.handle(
+        _protocolMeta,
+        protocol.isAcceptableOrUnknown(data['protocol']!, _protocolMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_protocolMeta);
+    }
+    if (data.containsKey('external_port')) {
+      context.handle(
+        _externalPortMeta,
+        externalPort.isAcceptableOrUnknown(
+          data['external_port']!,
+          _externalPortMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_externalPortMeta);
+    }
+    if (data.containsKey('internal_client')) {
+      context.handle(
+        _internalClientMeta,
+        internalClient.isAcceptableOrUnknown(
+          data['internal_client']!,
+          _internalClientMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_internalClientMeta);
+    }
+    if (data.containsKey('internal_port')) {
+      context.handle(
+        _internalPortMeta,
+        internalPort.isAcceptableOrUnknown(
+          data['internal_port']!,
+          _internalPortMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_internalPortMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_enabledMeta);
+    }
+    if (data.containsKey('lease_duration')) {
+      context.handle(
+        _leaseDurationMeta,
+        leaseDuration.isAcceptableOrUnknown(
+          data['lease_duration']!,
+          _leaseDurationMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_leaseDurationMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {networkId, protocol, externalPort};
+  @override
+  UpnpMapping map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UpnpMapping(
+      networkId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}network_id'],
+      )!,
+      protocol: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}protocol'],
+      )!,
+      externalPort: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}external_port'],
+      )!,
+      internalClient: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}internal_client'],
+      )!,
+      internalPort: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}internal_port'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      leaseDuration: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}lease_duration'],
+      )!,
+    );
+  }
+
+  @override
+  $UpnpMappingsTable createAlias(String alias) {
+    return $UpnpMappingsTable(attachedDatabase, alias);
+  }
+}
+
+class UpnpMapping extends DataClass implements Insertable<UpnpMapping> {
+  final int networkId;
+  final String protocol;
+  final int externalPort;
+  final String internalClient;
+  final int internalPort;
+  final String description;
+  final bool enabled;
+  final int leaseDuration;
+  const UpnpMapping({
+    required this.networkId,
+    required this.protocol,
+    required this.externalPort,
+    required this.internalClient,
+    required this.internalPort,
+    required this.description,
+    required this.enabled,
+    required this.leaseDuration,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['network_id'] = Variable<int>(networkId);
+    map['protocol'] = Variable<String>(protocol);
+    map['external_port'] = Variable<int>(externalPort);
+    map['internal_client'] = Variable<String>(internalClient);
+    map['internal_port'] = Variable<int>(internalPort);
+    map['description'] = Variable<String>(description);
+    map['enabled'] = Variable<bool>(enabled);
+    map['lease_duration'] = Variable<int>(leaseDuration);
+    return map;
+  }
+
+  UpnpMappingsCompanion toCompanion(bool nullToAbsent) {
+    return UpnpMappingsCompanion(
+      networkId: Value(networkId),
+      protocol: Value(protocol),
+      externalPort: Value(externalPort),
+      internalClient: Value(internalClient),
+      internalPort: Value(internalPort),
+      description: Value(description),
+      enabled: Value(enabled),
+      leaseDuration: Value(leaseDuration),
+    );
+  }
+
+  factory UpnpMapping.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UpnpMapping(
+      networkId: serializer.fromJson<int>(json['networkId']),
+      protocol: serializer.fromJson<String>(json['protocol']),
+      externalPort: serializer.fromJson<int>(json['externalPort']),
+      internalClient: serializer.fromJson<String>(json['internalClient']),
+      internalPort: serializer.fromJson<int>(json['internalPort']),
+      description: serializer.fromJson<String>(json['description']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      leaseDuration: serializer.fromJson<int>(json['leaseDuration']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'networkId': serializer.toJson<int>(networkId),
+      'protocol': serializer.toJson<String>(protocol),
+      'externalPort': serializer.toJson<int>(externalPort),
+      'internalClient': serializer.toJson<String>(internalClient),
+      'internalPort': serializer.toJson<int>(internalPort),
+      'description': serializer.toJson<String>(description),
+      'enabled': serializer.toJson<bool>(enabled),
+      'leaseDuration': serializer.toJson<int>(leaseDuration),
+    };
+  }
+
+  UpnpMapping copyWith({
+    int? networkId,
+    String? protocol,
+    int? externalPort,
+    String? internalClient,
+    int? internalPort,
+    String? description,
+    bool? enabled,
+    int? leaseDuration,
+  }) => UpnpMapping(
+    networkId: networkId ?? this.networkId,
+    protocol: protocol ?? this.protocol,
+    externalPort: externalPort ?? this.externalPort,
+    internalClient: internalClient ?? this.internalClient,
+    internalPort: internalPort ?? this.internalPort,
+    description: description ?? this.description,
+    enabled: enabled ?? this.enabled,
+    leaseDuration: leaseDuration ?? this.leaseDuration,
+  );
+  UpnpMapping copyWithCompanion(UpnpMappingsCompanion data) {
+    return UpnpMapping(
+      networkId: data.networkId.present ? data.networkId.value : this.networkId,
+      protocol: data.protocol.present ? data.protocol.value : this.protocol,
+      externalPort: data.externalPort.present
+          ? data.externalPort.value
+          : this.externalPort,
+      internalClient: data.internalClient.present
+          ? data.internalClient.value
+          : this.internalClient,
+      internalPort: data.internalPort.present
+          ? data.internalPort.value
+          : this.internalPort,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      leaseDuration: data.leaseDuration.present
+          ? data.leaseDuration.value
+          : this.leaseDuration,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UpnpMapping(')
+          ..write('networkId: $networkId, ')
+          ..write('protocol: $protocol, ')
+          ..write('externalPort: $externalPort, ')
+          ..write('internalClient: $internalClient, ')
+          ..write('internalPort: $internalPort, ')
+          ..write('description: $description, ')
+          ..write('enabled: $enabled, ')
+          ..write('leaseDuration: $leaseDuration')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    networkId,
+    protocol,
+    externalPort,
+    internalClient,
+    internalPort,
+    description,
+    enabled,
+    leaseDuration,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UpnpMapping &&
+          other.networkId == this.networkId &&
+          other.protocol == this.protocol &&
+          other.externalPort == this.externalPort &&
+          other.internalClient == this.internalClient &&
+          other.internalPort == this.internalPort &&
+          other.description == this.description &&
+          other.enabled == this.enabled &&
+          other.leaseDuration == this.leaseDuration);
+}
+
+class UpnpMappingsCompanion extends UpdateCompanion<UpnpMapping> {
+  final Value<int> networkId;
+  final Value<String> protocol;
+  final Value<int> externalPort;
+  final Value<String> internalClient;
+  final Value<int> internalPort;
+  final Value<String> description;
+  final Value<bool> enabled;
+  final Value<int> leaseDuration;
+  final Value<int> rowid;
+  const UpnpMappingsCompanion({
+    this.networkId = const Value.absent(),
+    this.protocol = const Value.absent(),
+    this.externalPort = const Value.absent(),
+    this.internalClient = const Value.absent(),
+    this.internalPort = const Value.absent(),
+    this.description = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.leaseDuration = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UpnpMappingsCompanion.insert({
+    required int networkId,
+    required String protocol,
+    required int externalPort,
+    required String internalClient,
+    required int internalPort,
+    required String description,
+    required bool enabled,
+    required int leaseDuration,
+    this.rowid = const Value.absent(),
+  }) : networkId = Value(networkId),
+       protocol = Value(protocol),
+       externalPort = Value(externalPort),
+       internalClient = Value(internalClient),
+       internalPort = Value(internalPort),
+       description = Value(description),
+       enabled = Value(enabled),
+       leaseDuration = Value(leaseDuration);
+  static Insertable<UpnpMapping> custom({
+    Expression<int>? networkId,
+    Expression<String>? protocol,
+    Expression<int>? externalPort,
+    Expression<String>? internalClient,
+    Expression<int>? internalPort,
+    Expression<String>? description,
+    Expression<bool>? enabled,
+    Expression<int>? leaseDuration,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (networkId != null) 'network_id': networkId,
+      if (protocol != null) 'protocol': protocol,
+      if (externalPort != null) 'external_port': externalPort,
+      if (internalClient != null) 'internal_client': internalClient,
+      if (internalPort != null) 'internal_port': internalPort,
+      if (description != null) 'description': description,
+      if (enabled != null) 'enabled': enabled,
+      if (leaseDuration != null) 'lease_duration': leaseDuration,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UpnpMappingsCompanion copyWith({
+    Value<int>? networkId,
+    Value<String>? protocol,
+    Value<int>? externalPort,
+    Value<String>? internalClient,
+    Value<int>? internalPort,
+    Value<String>? description,
+    Value<bool>? enabled,
+    Value<int>? leaseDuration,
+    Value<int>? rowid,
+  }) {
+    return UpnpMappingsCompanion(
+      networkId: networkId ?? this.networkId,
+      protocol: protocol ?? this.protocol,
+      externalPort: externalPort ?? this.externalPort,
+      internalClient: internalClient ?? this.internalClient,
+      internalPort: internalPort ?? this.internalPort,
+      description: description ?? this.description,
+      enabled: enabled ?? this.enabled,
+      leaseDuration: leaseDuration ?? this.leaseDuration,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (networkId.present) {
+      map['network_id'] = Variable<int>(networkId.value);
+    }
+    if (protocol.present) {
+      map['protocol'] = Variable<String>(protocol.value);
+    }
+    if (externalPort.present) {
+      map['external_port'] = Variable<int>(externalPort.value);
+    }
+    if (internalClient.present) {
+      map['internal_client'] = Variable<String>(internalClient.value);
+    }
+    if (internalPort.present) {
+      map['internal_port'] = Variable<int>(internalPort.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (leaseDuration.present) {
+      map['lease_duration'] = Variable<int>(leaseDuration.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UpnpMappingsCompanion(')
+          ..write('networkId: $networkId, ')
+          ..write('protocol: $protocol, ')
+          ..write('externalPort: $externalPort, ')
+          ..write('internalClient: $internalClient, ')
+          ..write('internalPort: $internalPort, ')
+          ..write('description: $description, ')
+          ..write('enabled: $enabled, ')
+          ..write('leaseDuration: $leaseDuration, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DismissedFindingsTable extends DismissedFindings
+    with TableInfo<$DismissedFindingsTable, DismissedFinding> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DismissedFindingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _networkIdMeta = const VerificationMeta(
+    'networkId',
+  );
+  @override
+  late final GeneratedColumn<int> networkId = GeneratedColumn<int>(
+    'network_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES networks (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _findingKeyMeta = const VerificationMeta(
+    'findingKey',
+  );
+  @override
+  late final GeneratedColumn<String> findingKey = GeneratedColumn<String>(
+    'finding_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _factsMeta = const VerificationMeta('facts');
+  @override
+  late final GeneratedColumn<String> facts = GeneratedColumn<String>(
+    'facts',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dismissedAtMeta = const VerificationMeta(
+    'dismissedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dismissedAt = GeneratedColumn<DateTime>(
+    'dismissed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    networkId,
+    findingKey,
+    facts,
+    dismissedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dismissed_findings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DismissedFinding> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('network_id')) {
+      context.handle(
+        _networkIdMeta,
+        networkId.isAcceptableOrUnknown(data['network_id']!, _networkIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_networkIdMeta);
+    }
+    if (data.containsKey('finding_key')) {
+      context.handle(
+        _findingKeyMeta,
+        findingKey.isAcceptableOrUnknown(data['finding_key']!, _findingKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_findingKeyMeta);
+    }
+    if (data.containsKey('facts')) {
+      context.handle(
+        _factsMeta,
+        facts.isAcceptableOrUnknown(data['facts']!, _factsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_factsMeta);
+    }
+    if (data.containsKey('dismissed_at')) {
+      context.handle(
+        _dismissedAtMeta,
+        dismissedAt.isAcceptableOrUnknown(
+          data['dismissed_at']!,
+          _dismissedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_dismissedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {networkId, findingKey};
+  @override
+  DismissedFinding map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DismissedFinding(
+      networkId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}network_id'],
+      )!,
+      findingKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}finding_key'],
+      )!,
+      facts: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}facts'],
+      )!,
+      dismissedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}dismissed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DismissedFindingsTable createAlias(String alias) {
+    return $DismissedFindingsTable(attachedDatabase, alias);
+  }
+}
+
+class DismissedFinding extends DataClass
+    implements Insertable<DismissedFinding> {
+  final int networkId;
+  final String findingKey;
+  final String facts;
+  final DateTime dismissedAt;
+  const DismissedFinding({
+    required this.networkId,
+    required this.findingKey,
+    required this.facts,
+    required this.dismissedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['network_id'] = Variable<int>(networkId);
+    map['finding_key'] = Variable<String>(findingKey);
+    map['facts'] = Variable<String>(facts);
+    map['dismissed_at'] = Variable<DateTime>(dismissedAt);
+    return map;
+  }
+
+  DismissedFindingsCompanion toCompanion(bool nullToAbsent) {
+    return DismissedFindingsCompanion(
+      networkId: Value(networkId),
+      findingKey: Value(findingKey),
+      facts: Value(facts),
+      dismissedAt: Value(dismissedAt),
+    );
+  }
+
+  factory DismissedFinding.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DismissedFinding(
+      networkId: serializer.fromJson<int>(json['networkId']),
+      findingKey: serializer.fromJson<String>(json['findingKey']),
+      facts: serializer.fromJson<String>(json['facts']),
+      dismissedAt: serializer.fromJson<DateTime>(json['dismissedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'networkId': serializer.toJson<int>(networkId),
+      'findingKey': serializer.toJson<String>(findingKey),
+      'facts': serializer.toJson<String>(facts),
+      'dismissedAt': serializer.toJson<DateTime>(dismissedAt),
+    };
+  }
+
+  DismissedFinding copyWith({
+    int? networkId,
+    String? findingKey,
+    String? facts,
+    DateTime? dismissedAt,
+  }) => DismissedFinding(
+    networkId: networkId ?? this.networkId,
+    findingKey: findingKey ?? this.findingKey,
+    facts: facts ?? this.facts,
+    dismissedAt: dismissedAt ?? this.dismissedAt,
+  );
+  DismissedFinding copyWithCompanion(DismissedFindingsCompanion data) {
+    return DismissedFinding(
+      networkId: data.networkId.present ? data.networkId.value : this.networkId,
+      findingKey: data.findingKey.present
+          ? data.findingKey.value
+          : this.findingKey,
+      facts: data.facts.present ? data.facts.value : this.facts,
+      dismissedAt: data.dismissedAt.present
+          ? data.dismissedAt.value
+          : this.dismissedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DismissedFinding(')
+          ..write('networkId: $networkId, ')
+          ..write('findingKey: $findingKey, ')
+          ..write('facts: $facts, ')
+          ..write('dismissedAt: $dismissedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(networkId, findingKey, facts, dismissedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DismissedFinding &&
+          other.networkId == this.networkId &&
+          other.findingKey == this.findingKey &&
+          other.facts == this.facts &&
+          other.dismissedAt == this.dismissedAt);
+}
+
+class DismissedFindingsCompanion extends UpdateCompanion<DismissedFinding> {
+  final Value<int> networkId;
+  final Value<String> findingKey;
+  final Value<String> facts;
+  final Value<DateTime> dismissedAt;
+  final Value<int> rowid;
+  const DismissedFindingsCompanion({
+    this.networkId = const Value.absent(),
+    this.findingKey = const Value.absent(),
+    this.facts = const Value.absent(),
+    this.dismissedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DismissedFindingsCompanion.insert({
+    required int networkId,
+    required String findingKey,
+    required String facts,
+    required DateTime dismissedAt,
+    this.rowid = const Value.absent(),
+  }) : networkId = Value(networkId),
+       findingKey = Value(findingKey),
+       facts = Value(facts),
+       dismissedAt = Value(dismissedAt);
+  static Insertable<DismissedFinding> custom({
+    Expression<int>? networkId,
+    Expression<String>? findingKey,
+    Expression<String>? facts,
+    Expression<DateTime>? dismissedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (networkId != null) 'network_id': networkId,
+      if (findingKey != null) 'finding_key': findingKey,
+      if (facts != null) 'facts': facts,
+      if (dismissedAt != null) 'dismissed_at': dismissedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DismissedFindingsCompanion copyWith({
+    Value<int>? networkId,
+    Value<String>? findingKey,
+    Value<String>? facts,
+    Value<DateTime>? dismissedAt,
+    Value<int>? rowid,
+  }) {
+    return DismissedFindingsCompanion(
+      networkId: networkId ?? this.networkId,
+      findingKey: findingKey ?? this.findingKey,
+      facts: facts ?? this.facts,
+      dismissedAt: dismissedAt ?? this.dismissedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (networkId.present) {
+      map['network_id'] = Variable<int>(networkId.value);
+    }
+    if (findingKey.present) {
+      map['finding_key'] = Variable<String>(findingKey.value);
+    }
+    if (facts.present) {
+      map['facts'] = Variable<String>(facts.value);
+    }
+    if (dismissedAt.present) {
+      map['dismissed_at'] = Variable<DateTime>(dismissedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DismissedFindingsCompanion(')
+          ..write('networkId: $networkId, ')
+          ..write('findingKey: $findingKey, ')
+          ..write('facts: $facts, ')
+          ..write('dismissedAt: $dismissedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalStore extends GeneratedDatabase {
   _$LocalStore(QueryExecutor e) : super(e);
   $LocalStoreManager get managers => $LocalStoreManager(this);
@@ -2642,6 +3805,9 @@ abstract class _$LocalStore extends GeneratedDatabase {
   late final $CommunityLabelsTable communityLabels = $CommunityLabelsTable(
     this,
   );
+  late final $UpnpMappingsTable upnpMappings = $UpnpMappingsTable(this);
+  late final $DismissedFindingsTable dismissedFindings =
+      $DismissedFindingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2652,6 +3818,8 @@ abstract class _$LocalStore extends GeneratedDatabase {
     settings,
     learnedLabels,
     communityLabels,
+    upnpMappings,
+    dismissedFindings,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2661,6 +3829,20 @@ abstract class _$LocalStore extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('devices', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'networks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('upnp_mappings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'networks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('dismissed_findings', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -2674,6 +3856,8 @@ typedef $$NetworksTableCreateCompanionBuilder =
       Value<DateTime?> lastScanAt,
       Value<String?> ssid,
       Value<String?> remoteId,
+      Value<DateTime?> securityCheckedAt,
+      Value<bool?> upnpEnabled,
     });
 typedef $$NetworksTableUpdateCompanionBuilder =
     NetworksCompanion Function({
@@ -2684,6 +3868,8 @@ typedef $$NetworksTableUpdateCompanionBuilder =
       Value<DateTime?> lastScanAt,
       Value<String?> ssid,
       Value<String?> remoteId,
+      Value<DateTime?> securityCheckedAt,
+      Value<bool?> upnpEnabled,
     });
 
 final class $$NetworksTableReferences
@@ -2704,6 +3890,44 @@ final class $$NetworksTableReferences
     ).filter((f) => f.networkId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_devicesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$UpnpMappingsTable, List<UpnpMapping>>
+  _upnpMappingsRefsTable(_$LocalStore db) => MultiTypedResultKey.fromTable(
+    db.upnpMappings,
+    aliasName: 'networks__id__upnp_mappings__network_id',
+  );
+
+  $$UpnpMappingsTableProcessedTableManager get upnpMappingsRefs {
+    final manager = $$UpnpMappingsTableTableManager(
+      $_db,
+      $_db.upnpMappings,
+    ).filter((f) => f.networkId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_upnpMappingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$DismissedFindingsTable, List<DismissedFinding>>
+  _dismissedFindingsRefsTable(_$LocalStore db) => MultiTypedResultKey.fromTable(
+    db.dismissedFindings,
+    aliasName: 'networks__id__dismissed_findings__network_id',
+  );
+
+  $$DismissedFindingsTableProcessedTableManager get dismissedFindingsRefs {
+    final manager = $$DismissedFindingsTableTableManager(
+      $_db,
+      $_db.dismissedFindings,
+    ).filter((f) => f.networkId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _dismissedFindingsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -2754,6 +3978,16 @@ class $$NetworksTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<DateTime> get securityCheckedAt => $composableBuilder(
+    column: $table.securityCheckedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get upnpEnabled => $composableBuilder(
+    column: $table.upnpEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> devicesRefs(
     Expression<bool> Function($$DevicesTableFilterComposer f) f,
   ) {
@@ -2770,6 +4004,56 @@ class $$NetworksTableFilterComposer
           }) => $$DevicesTableFilterComposer(
             $db: $db,
             $table: $db.devices,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> upnpMappingsRefs(
+    Expression<bool> Function($$UpnpMappingsTableFilterComposer f) f,
+  ) {
+    final $$UpnpMappingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.upnpMappings,
+      getReferencedColumn: (t) => t.networkId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UpnpMappingsTableFilterComposer(
+            $db: $db,
+            $table: $db.upnpMappings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> dismissedFindingsRefs(
+    Expression<bool> Function($$DismissedFindingsTableFilterComposer f) f,
+  ) {
+    final $$DismissedFindingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.dismissedFindings,
+      getReferencedColumn: (t) => t.networkId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DismissedFindingsTableFilterComposer(
+            $db: $db,
+            $table: $db.dismissedFindings,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -2823,6 +4107,16 @@ class $$NetworksTableOrderingComposer
     column: $table.remoteId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get securityCheckedAt => $composableBuilder(
+    column: $table.securityCheckedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get upnpEnabled => $composableBuilder(
+    column: $table.upnpEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NetworksTableAnnotationComposer
@@ -2857,6 +4151,16 @@ class $$NetworksTableAnnotationComposer
   GeneratedColumn<String> get remoteId =>
       $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get securityCheckedAt => $composableBuilder(
+    column: $table.securityCheckedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get upnpEnabled => $composableBuilder(
+    column: $table.upnpEnabled,
+    builder: (column) => column,
+  );
+
   Expression<T> devicesRefs<T extends Object>(
     Expression<T> Function($$DevicesTableAnnotationComposer a) f,
   ) {
@@ -2881,6 +4185,57 @@ class $$NetworksTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> upnpMappingsRefs<T extends Object>(
+    Expression<T> Function($$UpnpMappingsTableAnnotationComposer a) f,
+  ) {
+    final $$UpnpMappingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.upnpMappings,
+      getReferencedColumn: (t) => t.networkId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UpnpMappingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.upnpMappings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> dismissedFindingsRefs<T extends Object>(
+    Expression<T> Function($$DismissedFindingsTableAnnotationComposer a) f,
+  ) {
+    final $$DismissedFindingsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.dismissedFindings,
+          getReferencedColumn: (t) => t.networkId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DismissedFindingsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.dismissedFindings,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$NetworksTableTableManager
@@ -2896,7 +4251,11 @@ class $$NetworksTableTableManager
           $$NetworksTableUpdateCompanionBuilder,
           (Network, $$NetworksTableReferences),
           Network,
-          PrefetchHooks Function({bool devicesRefs})
+          PrefetchHooks Function({
+            bool devicesRefs,
+            bool upnpMappingsRefs,
+            bool dismissedFindingsRefs,
+          })
         > {
   $$NetworksTableTableManager(_$LocalStore db, $NetworksTable table)
     : super(
@@ -2918,6 +4277,8 @@ class $$NetworksTableTableManager
                 Value<DateTime?> lastScanAt = const Value.absent(),
                 Value<String?> ssid = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<DateTime?> securityCheckedAt = const Value.absent(),
+                Value<bool?> upnpEnabled = const Value.absent(),
               }) => NetworksCompanion(
                 id: id,
                 key: key,
@@ -2926,6 +4287,8 @@ class $$NetworksTableTableManager
                 lastScanAt: lastScanAt,
                 ssid: ssid,
                 remoteId: remoteId,
+                securityCheckedAt: securityCheckedAt,
+                upnpEnabled: upnpEnabled,
               ),
           createCompanionCallback:
               ({
@@ -2936,6 +4299,8 @@ class $$NetworksTableTableManager
                 Value<DateTime?> lastScanAt = const Value.absent(),
                 Value<String?> ssid = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<DateTime?> securityCheckedAt = const Value.absent(),
+                Value<bool?> upnpEnabled = const Value.absent(),
               }) => NetworksCompanion.insert(
                 id: id,
                 key: key,
@@ -2944,6 +4309,8 @@ class $$NetworksTableTableManager
                 lastScanAt: lastScanAt,
                 ssid: ssid,
                 remoteId: remoteId,
+                securityCheckedAt: securityCheckedAt,
+                upnpEnabled: upnpEnabled,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2953,28 +4320,89 @@ class $$NetworksTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({devicesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (devicesRefs) db.devices],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (devicesRefs)
-                    await $_getPrefetchedData<Network, $NetworksTable, Device>(
-                      currentTable: table,
-                      referencedTable: $$NetworksTableReferences
-                          ._devicesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$NetworksTableReferences(db, table, p0).devicesRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.networkId == item.id),
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                devicesRefs = false,
+                upnpMappingsRefs = false,
+                dismissedFindingsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (devicesRefs) db.devices,
+                    if (upnpMappingsRefs) db.upnpMappings,
+                    if (dismissedFindingsRefs) db.dismissedFindings,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (devicesRefs)
+                        await $_getPrefetchedData<
+                          Network,
+                          $NetworksTable,
+                          Device
+                        >(
+                          currentTable: table,
+                          referencedTable: $$NetworksTableReferences
+                              ._devicesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$NetworksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).devicesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.networkId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (upnpMappingsRefs)
+                        await $_getPrefetchedData<
+                          Network,
+                          $NetworksTable,
+                          UpnpMapping
+                        >(
+                          currentTable: table,
+                          referencedTable: $$NetworksTableReferences
+                              ._upnpMappingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$NetworksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).upnpMappingsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.networkId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (dismissedFindingsRefs)
+                        await $_getPrefetchedData<
+                          Network,
+                          $NetworksTable,
+                          DismissedFinding
+                        >(
+                          currentTable: table,
+                          referencedTable: $$NetworksTableReferences
+                              ._dismissedFindingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$NetworksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).dismissedFindingsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.networkId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -2991,7 +4419,11 @@ typedef $$NetworksTableProcessedTableManager =
       $$NetworksTableUpdateCompanionBuilder,
       (Network, $$NetworksTableReferences),
       Network,
-      PrefetchHooks Function({bool devicesRefs})
+      PrefetchHooks Function({
+        bool devicesRefs,
+        bool upnpMappingsRefs,
+        bool dismissedFindingsRefs,
+      })
     >;
 typedef $$DevicesTableCreateCompanionBuilder =
     DevicesCompanion Function({
@@ -3018,6 +4450,9 @@ typedef $$DevicesTableCreateCompanionBuilder =
       Value<String?> labelBrand,
       Value<String?> labelModel,
       Value<String?> labelOs,
+      Value<String?> openPorts,
+      Value<String?> httpProbes,
+      Value<DateTime?> portsScannedAt,
       Value<int> rowid,
     });
 typedef $$DevicesTableUpdateCompanionBuilder =
@@ -3045,6 +4480,9 @@ typedef $$DevicesTableUpdateCompanionBuilder =
       Value<String?> labelBrand,
       Value<String?> labelModel,
       Value<String?> labelOs,
+      Value<String?> openPorts,
+      Value<String?> httpProbes,
+      Value<DateTime?> portsScannedAt,
       Value<int> rowid,
     });
 
@@ -3186,6 +4624,21 @@ class $$DevicesTableFilterComposer
 
   ColumnFilters<String> get labelOs => $composableBuilder(
     column: $table.labelOs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get openPorts => $composableBuilder(
+    column: $table.openPorts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get httpProbes => $composableBuilder(
+    column: $table.httpProbes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get portsScannedAt => $composableBuilder(
+    column: $table.portsScannedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3332,6 +4785,21 @@ class $$DevicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get openPorts => $composableBuilder(
+    column: $table.openPorts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get httpProbes => $composableBuilder(
+    column: $table.httpProbes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get portsScannedAt => $composableBuilder(
+    column: $table.portsScannedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$NetworksTableOrderingComposer get networkId {
     final $$NetworksTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3439,6 +4907,19 @@ class $$DevicesTableAnnotationComposer
   GeneratedColumn<String> get labelOs =>
       $composableBuilder(column: $table.labelOs, builder: (column) => column);
 
+  GeneratedColumn<String> get openPorts =>
+      $composableBuilder(column: $table.openPorts, builder: (column) => column);
+
+  GeneratedColumn<String> get httpProbes => $composableBuilder(
+    column: $table.httpProbes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get portsScannedAt => $composableBuilder(
+    column: $table.portsScannedAt,
+    builder: (column) => column,
+  );
+
   $$NetworksTableAnnotationComposer get networkId {
     final $$NetworksTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -3514,6 +4995,9 @@ class $$DevicesTableTableManager
                 Value<String?> labelBrand = const Value.absent(),
                 Value<String?> labelModel = const Value.absent(),
                 Value<String?> labelOs = const Value.absent(),
+                Value<String?> openPorts = const Value.absent(),
+                Value<String?> httpProbes = const Value.absent(),
+                Value<DateTime?> portsScannedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DevicesCompanion(
                 networkId: networkId,
@@ -3539,6 +5023,9 @@ class $$DevicesTableTableManager
                 labelBrand: labelBrand,
                 labelModel: labelModel,
                 labelOs: labelOs,
+                openPorts: openPorts,
+                httpProbes: httpProbes,
+                portsScannedAt: portsScannedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3566,6 +5053,9 @@ class $$DevicesTableTableManager
                 Value<String?> labelBrand = const Value.absent(),
                 Value<String?> labelModel = const Value.absent(),
                 Value<String?> labelOs = const Value.absent(),
+                Value<String?> openPorts = const Value.absent(),
+                Value<String?> httpProbes = const Value.absent(),
+                Value<DateTime?> portsScannedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DevicesCompanion.insert(
                 networkId: networkId,
@@ -3591,6 +5081,9 @@ class $$DevicesTableTableManager
                 labelBrand: labelBrand,
                 labelModel: labelModel,
                 labelOs: labelOs,
+                openPorts: openPorts,
+                httpProbes: httpProbes,
+                portsScannedAt: portsScannedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4226,6 +5719,708 @@ typedef $$CommunityLabelsTableProcessedTableManager =
       CommunityLabel,
       PrefetchHooks Function()
     >;
+typedef $$UpnpMappingsTableCreateCompanionBuilder =
+    UpnpMappingsCompanion Function({
+      required int networkId,
+      required String protocol,
+      required int externalPort,
+      required String internalClient,
+      required int internalPort,
+      required String description,
+      required bool enabled,
+      required int leaseDuration,
+      Value<int> rowid,
+    });
+typedef $$UpnpMappingsTableUpdateCompanionBuilder =
+    UpnpMappingsCompanion Function({
+      Value<int> networkId,
+      Value<String> protocol,
+      Value<int> externalPort,
+      Value<String> internalClient,
+      Value<int> internalPort,
+      Value<String> description,
+      Value<bool> enabled,
+      Value<int> leaseDuration,
+      Value<int> rowid,
+    });
+
+final class $$UpnpMappingsTableReferences
+    extends BaseReferences<_$LocalStore, $UpnpMappingsTable, UpnpMapping> {
+  $$UpnpMappingsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $NetworksTable _networkIdTable(_$LocalStore db) =>
+      db.networks.createAlias('upnp_mappings__network_id__networks__id');
+
+  $$NetworksTableProcessedTableManager get networkId {
+    final $_column = $_itemColumn<int>('network_id')!;
+
+    final manager = $$NetworksTableTableManager(
+      $_db,
+      $_db.networks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_networkIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$UpnpMappingsTableFilterComposer
+    extends Composer<_$LocalStore, $UpnpMappingsTable> {
+  $$UpnpMappingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get protocol => $composableBuilder(
+    column: $table.protocol,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get externalPort => $composableBuilder(
+    column: $table.externalPort,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get internalClient => $composableBuilder(
+    column: $table.internalClient,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get internalPort => $composableBuilder(
+    column: $table.internalPort,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get leaseDuration => $composableBuilder(
+    column: $table.leaseDuration,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$NetworksTableFilterComposer get networkId {
+    final $$NetworksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.networkId,
+      referencedTable: $db.networks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NetworksTableFilterComposer(
+            $db: $db,
+            $table: $db.networks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$UpnpMappingsTableOrderingComposer
+    extends Composer<_$LocalStore, $UpnpMappingsTable> {
+  $$UpnpMappingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get protocol => $composableBuilder(
+    column: $table.protocol,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get externalPort => $composableBuilder(
+    column: $table.externalPort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get internalClient => $composableBuilder(
+    column: $table.internalClient,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get internalPort => $composableBuilder(
+    column: $table.internalPort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get leaseDuration => $composableBuilder(
+    column: $table.leaseDuration,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$NetworksTableOrderingComposer get networkId {
+    final $$NetworksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.networkId,
+      referencedTable: $db.networks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NetworksTableOrderingComposer(
+            $db: $db,
+            $table: $db.networks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$UpnpMappingsTableAnnotationComposer
+    extends Composer<_$LocalStore, $UpnpMappingsTable> {
+  $$UpnpMappingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get protocol =>
+      $composableBuilder(column: $table.protocol, builder: (column) => column);
+
+  GeneratedColumn<int> get externalPort => $composableBuilder(
+    column: $table.externalPort,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get internalClient => $composableBuilder(
+    column: $table.internalClient,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get internalPort => $composableBuilder(
+    column: $table.internalPort,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<int> get leaseDuration => $composableBuilder(
+    column: $table.leaseDuration,
+    builder: (column) => column,
+  );
+
+  $$NetworksTableAnnotationComposer get networkId {
+    final $$NetworksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.networkId,
+      referencedTable: $db.networks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NetworksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.networks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$UpnpMappingsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalStore,
+          $UpnpMappingsTable,
+          UpnpMapping,
+          $$UpnpMappingsTableFilterComposer,
+          $$UpnpMappingsTableOrderingComposer,
+          $$UpnpMappingsTableAnnotationComposer,
+          $$UpnpMappingsTableCreateCompanionBuilder,
+          $$UpnpMappingsTableUpdateCompanionBuilder,
+          (UpnpMapping, $$UpnpMappingsTableReferences),
+          UpnpMapping,
+          PrefetchHooks Function({bool networkId})
+        > {
+  $$UpnpMappingsTableTableManager(_$LocalStore db, $UpnpMappingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UpnpMappingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UpnpMappingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UpnpMappingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> networkId = const Value.absent(),
+                Value<String> protocol = const Value.absent(),
+                Value<int> externalPort = const Value.absent(),
+                Value<String> internalClient = const Value.absent(),
+                Value<int> internalPort = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<int> leaseDuration = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UpnpMappingsCompanion(
+                networkId: networkId,
+                protocol: protocol,
+                externalPort: externalPort,
+                internalClient: internalClient,
+                internalPort: internalPort,
+                description: description,
+                enabled: enabled,
+                leaseDuration: leaseDuration,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int networkId,
+                required String protocol,
+                required int externalPort,
+                required String internalClient,
+                required int internalPort,
+                required String description,
+                required bool enabled,
+                required int leaseDuration,
+                Value<int> rowid = const Value.absent(),
+              }) => UpnpMappingsCompanion.insert(
+                networkId: networkId,
+                protocol: protocol,
+                externalPort: externalPort,
+                internalClient: internalClient,
+                internalPort: internalPort,
+                description: description,
+                enabled: enabled,
+                leaseDuration: leaseDuration,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$UpnpMappingsTable, UpnpMapping>(table),
+                  $$UpnpMappingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({networkId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (networkId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.networkId,
+                                referencedTable: $$UpnpMappingsTableReferences
+                                    ._networkIdTable(db),
+                                referencedColumn: $$UpnpMappingsTableReferences
+                                    ._networkIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$UpnpMappingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalStore,
+      $UpnpMappingsTable,
+      UpnpMapping,
+      $$UpnpMappingsTableFilterComposer,
+      $$UpnpMappingsTableOrderingComposer,
+      $$UpnpMappingsTableAnnotationComposer,
+      $$UpnpMappingsTableCreateCompanionBuilder,
+      $$UpnpMappingsTableUpdateCompanionBuilder,
+      (UpnpMapping, $$UpnpMappingsTableReferences),
+      UpnpMapping,
+      PrefetchHooks Function({bool networkId})
+    >;
+typedef $$DismissedFindingsTableCreateCompanionBuilder =
+    DismissedFindingsCompanion Function({
+      required int networkId,
+      required String findingKey,
+      required String facts,
+      required DateTime dismissedAt,
+      Value<int> rowid,
+    });
+typedef $$DismissedFindingsTableUpdateCompanionBuilder =
+    DismissedFindingsCompanion Function({
+      Value<int> networkId,
+      Value<String> findingKey,
+      Value<String> facts,
+      Value<DateTime> dismissedAt,
+      Value<int> rowid,
+    });
+
+final class $$DismissedFindingsTableReferences
+    extends
+        BaseReferences<
+          _$LocalStore,
+          $DismissedFindingsTable,
+          DismissedFinding
+        > {
+  $$DismissedFindingsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $NetworksTable _networkIdTable(_$LocalStore db) =>
+      db.networks.createAlias('dismissed_findings__network_id__networks__id');
+
+  $$NetworksTableProcessedTableManager get networkId {
+    final $_column = $_itemColumn<int>('network_id')!;
+
+    final manager = $$NetworksTableTableManager(
+      $_db,
+      $_db.networks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_networkIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DismissedFindingsTableFilterComposer
+    extends Composer<_$LocalStore, $DismissedFindingsTable> {
+  $$DismissedFindingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get findingKey => $composableBuilder(
+    column: $table.findingKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get facts => $composableBuilder(
+    column: $table.facts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$NetworksTableFilterComposer get networkId {
+    final $$NetworksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.networkId,
+      referencedTable: $db.networks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NetworksTableFilterComposer(
+            $db: $db,
+            $table: $db.networks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DismissedFindingsTableOrderingComposer
+    extends Composer<_$LocalStore, $DismissedFindingsTable> {
+  $$DismissedFindingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get findingKey => $composableBuilder(
+    column: $table.findingKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get facts => $composableBuilder(
+    column: $table.facts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$NetworksTableOrderingComposer get networkId {
+    final $$NetworksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.networkId,
+      referencedTable: $db.networks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NetworksTableOrderingComposer(
+            $db: $db,
+            $table: $db.networks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DismissedFindingsTableAnnotationComposer
+    extends Composer<_$LocalStore, $DismissedFindingsTable> {
+  $$DismissedFindingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get findingKey => $composableBuilder(
+    column: $table.findingKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get facts =>
+      $composableBuilder(column: $table.facts, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => column,
+  );
+
+  $$NetworksTableAnnotationComposer get networkId {
+    final $$NetworksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.networkId,
+      referencedTable: $db.networks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NetworksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.networks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DismissedFindingsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalStore,
+          $DismissedFindingsTable,
+          DismissedFinding,
+          $$DismissedFindingsTableFilterComposer,
+          $$DismissedFindingsTableOrderingComposer,
+          $$DismissedFindingsTableAnnotationComposer,
+          $$DismissedFindingsTableCreateCompanionBuilder,
+          $$DismissedFindingsTableUpdateCompanionBuilder,
+          (DismissedFinding, $$DismissedFindingsTableReferences),
+          DismissedFinding,
+          PrefetchHooks Function({bool networkId})
+        > {
+  $$DismissedFindingsTableTableManager(
+    _$LocalStore db,
+    $DismissedFindingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DismissedFindingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DismissedFindingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DismissedFindingsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> networkId = const Value.absent(),
+                Value<String> findingKey = const Value.absent(),
+                Value<String> facts = const Value.absent(),
+                Value<DateTime> dismissedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DismissedFindingsCompanion(
+                networkId: networkId,
+                findingKey: findingKey,
+                facts: facts,
+                dismissedAt: dismissedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int networkId,
+                required String findingKey,
+                required String facts,
+                required DateTime dismissedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DismissedFindingsCompanion.insert(
+                networkId: networkId,
+                findingKey: findingKey,
+                facts: facts,
+                dismissedAt: dismissedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DismissedFindingsTable, DismissedFinding>(table),
+                  $$DismissedFindingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({networkId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (networkId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.networkId,
+                                referencedTable:
+                                    $$DismissedFindingsTableReferences
+                                        ._networkIdTable(db),
+                                referencedColumn:
+                                    $$DismissedFindingsTableReferences
+                                        ._networkIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$DismissedFindingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalStore,
+      $DismissedFindingsTable,
+      DismissedFinding,
+      $$DismissedFindingsTableFilterComposer,
+      $$DismissedFindingsTableOrderingComposer,
+      $$DismissedFindingsTableAnnotationComposer,
+      $$DismissedFindingsTableCreateCompanionBuilder,
+      $$DismissedFindingsTableUpdateCompanionBuilder,
+      (DismissedFinding, $$DismissedFindingsTableReferences),
+      DismissedFinding,
+      PrefetchHooks Function({bool networkId})
+    >;
 
 class $LocalStoreManager {
   final _$LocalStore _db;
@@ -4240,4 +6435,8 @@ class $LocalStoreManager {
       $$LearnedLabelsTableTableManager(_db, _db.learnedLabels);
   $$CommunityLabelsTableTableManager get communityLabels =>
       $$CommunityLabelsTableTableManager(_db, _db.communityLabels);
+  $$UpnpMappingsTableTableManager get upnpMappings =>
+      $$UpnpMappingsTableTableManager(_db, _db.upnpMappings);
+  $$DismissedFindingsTableTableManager get dismissedFindings =>
+      $$DismissedFindingsTableTableManager(_db, _db.dismissedFindings);
 }

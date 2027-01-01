@@ -1,0 +1,6 @@
+200
+Server: nginx
+Content-Type: text/html
+
+<html><head><title>Router</title></head>
+<body><form action="/cgi-bin/check"><input type="text" name="user"><input name="pw" TYPE='Password'></form></body></html>

@@ -5,41 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ffi/scanner_bridge.dart';
 import '../../scanner/application/scan_controller.dart';
-
-/// Well-known ports with what they usually are and whether exposing them on
-/// a LAN deserves a second look.
-class PortInfo {
-  const PortInfo(this.port, this.service, {this.risk});
-  final int port;
-  final String service;
-
-  /// Why an open port is worth attention, or null when it is routine.
-  final String? risk;
-}
-
-const commonPorts = [
-  PortInfo(21, 'FTP', risk: 'Plaintext logins'),
-  PortInfo(22, 'SSH'),
-  PortInfo(23, 'Telnet', risk: 'Plaintext remote shell'),
-  PortInfo(53, 'DNS'),
-  PortInfo(80, 'HTTP'),
-  PortInfo(139, 'NetBIOS', risk: 'Legacy file sharing'),
-  PortInfo(443, 'HTTPS'),
-  PortInfo(445, 'SMB', risk: 'File sharing; keep off untrusted networks'),
-  PortInfo(554, 'RTSP', risk: 'Camera streams are often unauthenticated'),
-  PortInfo(631, 'IPP'),
-  PortInfo(1883, 'MQTT', risk: 'Often unauthenticated'),
-  PortInfo(3389, 'RDP', risk: 'Remote desktop; a common attack target'),
-  PortInfo(5000, 'UPnP / DSM'),
-  PortInfo(5900, 'VNC', risk: 'Remote desktop; often weakly protected'),
-  PortInfo(8008, 'Cast'),
-  PortInfo(8080, 'HTTP-alt'),
-  PortInfo(8443, 'HTTPS-alt'),
-  PortInfo(9100, 'Raw print'),
-];
-
-PortInfo portInfo(int port) =>
-    commonPorts.firstWhere((p) => p.port == port, orElse: () => PortInfo(port, 'TCP'));
+import '../../security/domain/port_catalog.dart';
 
 enum PortScanState { idle, running, done, failed }
 
@@ -153,10 +119,10 @@ class DiagnosticsController extends Notifier<DiagnosticsState> {
     }
   }
 
-  /// Quick scan of [commonPorts], or every port 1-1024 when [deep].
+  /// Quick scan of [quickScanPorts], or every port 1-1024 when [deep].
   Future<void> scanPorts({bool deep = false}) async {
     if (state.portScan == PortScanState.running) return;
-    final ports = deep ? [for (var p = 1; p <= 1024; p++) p] : [for (final p in commonPorts) p.port];
+    final ports = deep ? [for (var p = 1; p <= 1024; p++) p] : quickScanPorts;
     state = state.copyWith(portScan: PortScanState.running, scannedPorts: ports, openPorts: {}, clearError: true);
     try {
       final open = await _bridge.openPorts(ip, ports);

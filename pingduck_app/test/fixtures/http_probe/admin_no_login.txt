@@ -1,0 +1,11 @@
+200
+Server: lighttpd/1.4.59
+Content-Type: text/html
+
+<!DOCTYPE html>
+<html>
+<head><title>
+  Camera &amp; Settings
+</title></head>
+<body><h1>Settings</h1><input type="text" name="ssid"><button>Save</button></body>
+</html>

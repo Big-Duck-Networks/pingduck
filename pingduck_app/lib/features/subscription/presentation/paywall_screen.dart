@@ -81,6 +81,7 @@ class PaywallScreen extends ConsumerStatefulWidget {
     'The Homelab Agent on up to 2 networks, around the clock',
     'An alert when an unknown device joins',
     'Agent devices synced with their MAC address and maker',
+    'Network security checks',
   ];
 
   @override
