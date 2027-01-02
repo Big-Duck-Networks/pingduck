@@ -1,0 +1,7 @@
+{
+  "APP_ENV": "dev",
+  "SUPABASE_URL": "https://dev-api.pingduck.app",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_dev_REPLACE_ME",
+  "POSTHOG_PROJECT_TOKEN": "phc_REPLACE_ME",
+  "REVENUECAT_ANDROID_KEY": "goog_REPLACE_ME"
+}
