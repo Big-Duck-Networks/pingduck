@@ -18,20 +18,20 @@ exception when others then
         raise exception 'wrong error for %: got "%", wanted "%"', p_sql, sqlerrm, p_fragment;
     end if;
 end $$;
-grant execute on function pg_temp.expect_error(text, text) to anon, authenticated, service_role;
+grant execute on function pg_temp.expect_error(text, text) to anon, authenticated;
 
 create function pg_temp.check(p_ok bool, p_what text) returns void language plpgsql as $$
 begin
     if p_ok is not true then raise exception 'FAILED: %', p_what; end if;
     raise notice 'ok: %', p_what;
 end $$;
-grant execute on function pg_temp.check(bool, text) to anon, authenticated, service_role;
+grant execute on function pg_temp.check(bool, text) to anon, authenticated;
 
 -- Values carried between steps (pairing codes, the agent token).
 create temp table vars (k text primary key, v text);
-grant select, insert on vars to anon, authenticated, service_role;
+grant select, insert on vars to anon, authenticated;
 create function pg_temp.v(p_k text) returns text language sql as $$ select v from vars where k = p_k $$;
-grant execute on function pg_temp.v(text) to anon, authenticated, service_role;
+grant execute on function pg_temp.v(text) to anon, authenticated;
 
 -- ---- Free user: 3 scans a day, no monitoring ------------------------------
 set role authenticated;

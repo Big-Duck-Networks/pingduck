@@ -23,5 +23,3 @@ installer/windows/Output/
 .env
 .env.*
 !.env.example
-pingduck_app/env/*.json
-!pingduck_app/env/*.json.example

@@ -1,18 +1,19 @@
 import 'package:flutter/services.dart';
 
-import 'supabase_config.dart';
-
 /// Application flavors for PingDuck.
 enum AppFlavor {
   dev,
   prod;
 
-  /// Returns the current active runtime flavor based on `APP_ENV` or Flutter's [appFlavor].
+  /// Returns the current active runtime flavor based on Flutter's [appFlavor].
   static AppFlavor get current {
-    if (appEnv == 'dev' || appFlavor == 'dev') {
-      return AppFlavor.dev;
+    switch (appFlavor) {
+      case 'dev':
+        return AppFlavor.dev;
+      case 'prod':
+      default:
+        return AppFlavor.prod;
     }
-    return AppFlavor.prod;
   }
 
   /// True when running in the development flavor.
