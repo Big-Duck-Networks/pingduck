@@ -84,16 +84,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build dev APK
-        env:
-          DEV_URL: ${{ vars.DUCKSTACK_DEV_URL || 'https://dev-api.pingduck.app' }}
-          DEV_KEY: ${{ vars.DUCKSTACK_DEV_PUBLISHABLE_KEY || 'sb_publishable_dev_ci_placeholder' }}
-        run: |
-          flutter build apk --debug --flavor dev \
-            --dart-define=APP_ENV=dev \
-            --dart-define=SUPABASE_URL="$DEV_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$DEV_KEY" \
-            --dart-define=POSTHOG_PROJECT_TOKEN=phc_REPLACE_ME \
-            --dart-define=REVENUECAT_ANDROID_KEY=goog_REPLACE_ME
+        run: flutter build apk --debug --flavor dev
       - name: Build prod APK
         run: flutter build apk --debug --flavor prod
       - name: Upload dev debug APK

@@ -42,7 +42,6 @@ Future<void> main(List<String> args) async {
 
   // Reads the saved session from disk only; nothing here waits on the network,
   // so launch stays instant offline.
-  validateBackendConfig(flavor: appFlavor);
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
   await initPushAlerts();
 
