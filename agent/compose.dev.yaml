@@ -1,0 +1,25 @@
+# PingDuck agent pointed at the DuckStack dev backend.
+# Uses a separate container name, state volume, and HTTP port so it never
+# shares identity or tokens with a production agent on the same host.
+#
+# Usage:
+#   PINGDUCK_DEV_SUPABASE_URL=https://dev-api.pingduck.app \
+#   PINGDUCK_DEV_SUPABASE_KEY=sb_publishable_dev_... \
+#   docker compose -f agent/compose.dev.yaml up --build
+services:
+  pingduck-agent-dev:
+    container_name: pingduck-agent-dev
+    build:
+      context: ..
+      dockerfile: agent/Dockerfile
+    network_mode: host
+    cap_add: [NET_RAW, NET_ADMIN]
+    environment:
+      PINGDUCK_SUPABASE_URL: ${PINGDUCK_DEV_SUPABASE_URL:?Set PINGDUCK_DEV_SUPABASE_URL to your dev DuckStack URL}
+      PINGDUCK_SUPABASE_KEY: ${PINGDUCK_DEV_SUPABASE_KEY:?Set PINGDUCK_DEV_SUPABASE_KEY to your dev DuckStack publishable key}
+      PINGDUCK_AGENT_NAME: ${PINGDUCK_DEV_AGENT_NAME:-pingduck-agent-dev}
+      PINGDUCK_HTTP_PORT: ${PINGDUCK_DEV_HTTP_PORT:-44481}
+    volumes: [pingduck-dev:/var/lib/pingduck]
+    restart: unless-stopped
+volumes:
+  pingduck-dev:

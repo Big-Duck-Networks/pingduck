@@ -35,7 +35,15 @@ try {
   $version, $build = $full -split '\+'
   Write-Output "Building $Target $version ($build) [flavor: $Flavor]"
 
-  $defineArgs = if (Test-Path '.env') { @('--dart-define-from-file=.env') } else { @() }
+  if ($Flavor -eq 'dev') {
+    $devEnv = Join-Path $app 'env\dev.json'
+    if (-not (Test-Path $devEnv)) {
+      throw 'Missing pingduck_app\env\dev.json. Copy pingduck_app\env\dev.json.example to pingduck_app\env\dev.json and set your dev DuckStack URL and key.'
+    }
+    $defineArgs = @('--dart-define-from-file=env/dev.json')
+  } else {
+    $defineArgs = if (Test-Path '.env') { @('--dart-define-from-file=.env') } else { @() }
+  }
   switch ($Target) {
     'apk' { Invoke-Checked 'flutter build apk' { flutter build apk --release --flavor $Flavor @defineArgs } }
     'appbundle' { Invoke-Checked 'flutter build appbundle' { flutter build appbundle --release --flavor prod @defineArgs } }

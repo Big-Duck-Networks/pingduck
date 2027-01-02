@@ -36,6 +36,7 @@ jobs:
           filters: |
             match:
               - 'supabase/**'
+              - 'duckstack/**'
               - '.github/workflows/database.yml'
 
   test:
@@ -98,10 +99,49 @@ jobs:
             echo "::warning::Migrations are pending in production. Run Deploy database before releasing an app build that needs them; migrations must keep older app builds working."
           fi
 
+  duckstack-schema-test:
+    name: Database (DuckStack schema test)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_TOKEN: ${{ secrets.DUCKSTACK_READ_TOKEN != '' }}
+    steps:
+      - name: Skip without DuckStack read token
+        if: env.HAS_TOKEN != 'true'
+        run: echo "DUCKSTACK_READ_TOKEN is not set; DuckStack schema test skipped." >> "$GITHUB_STEP_SUMMARY"
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Big-Duck-Networks/duckstack
+          token: ${{ secrets.DUCKSTACK_READ_TOKEN }}
+          path: _duckstack
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: _duckstack/package-lock.json
+      - name: Install DuckStack dependencies
+        if: env.HAS_TOKEN == 'true'
+        working-directory: _duckstack
+        run: npm ci
+      - name: Run PingDuck schema tests on DuckStack
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          sh duckstack/assemble_migrations.sh "$RUNNER_TEMP/duckstack-migrations"
+          node _duckstack/scripts/schema-test.ts \
+            --migrations "$RUNNER_TEMP/duckstack-migrations" \
+            --test "$PWD/supabase/tests/schema_test.sql" 2>&1 | tee duckstack-schema.log
+          grep -q "ALL SCHEMA TESTS PASSED" duckstack-schema.log
+
   ci:
     name: database ci
     if: always()
-    needs: [changes, test]
+    needs: [changes, test, duckstack-schema-test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
